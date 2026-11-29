@@ -16,6 +16,12 @@
 
 **SELinux 现场决策应在安装前完成。** 在管理节点记录 `getenforce` 的实际输出。Ambari 3.0 的上游 setup 检查到 Enforcing 时会尝试将运行模式临时切到 Permissive。要求全程 Enforcing 的站点应先在相同策略镜像中完成适配验证，再执行管理面安装。已按现场策略完成安装时，复核运行模式、持久配置和 AVC，再签收。[Apache Ambari 3.0 安装实现](https://github.com/apache/ambari/blob/release-3.0.0/ambari-server/src/main/python/ambari_server/serverSetup.py)
 
+## Ambari 管理面首次启动
+
+三台 CentOS 7.9 x86_64 虚机均以 systemd 作为 PID 1。测试从已校验的发布分卷开始，通过 siteadmin 初始化自定义账号 fielddeploy，执行操作单中的 `plan`、`apply` 和 `ambari`。三台主机在指定 chrony 源完成同步，Server 连接使用 TLS 的 PostgreSQL，最终输出 `All 3 inventory hosts HEALTHY`。[虚机安装原始日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/46268438359)
+
+如果 Server 提示等待 8080 超过 90 秒，先保留管理库和安装状态。记录当时的监听端口、服务器内存、磁盘可用量、数据库连接情况以及 `/var/log/ambari-server/ambari-server.out`、`ambari-server.log` 和 `ambari-server-check-database.log` 的首个错误。虚机还应检查随机数设备及 `/proc/sys/kernel/random/entropy_avail`。本次虚机演练增加 virtio-rng 后通过；其他现场超时仍需结合各自的 JVM 和数据库日志判断。修复后在首次 Web 建群前复用原配置重跑管理面安装。进入 Web 建群阶段后在 Ambari 后台操作中定位和重试失败任务。
+
 ## 安装结束后启用和验收 HA
 
 1. 浏览器向导完成后，先核对所有目标主机上的安装和服务检查。在维护窗口记录当前配置版本，备份 Ambari、Hive 数据库及 HDFS namespace 元数据。记录备份位置和恢复负责人。
