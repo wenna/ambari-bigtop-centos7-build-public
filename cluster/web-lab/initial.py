@@ -4,7 +4,7 @@ import re
 from playwright.sync_api import expect
 
 
-def initial(page, base, hosts, repo, shot):
+def initial(page, base, hosts, repo, shot, cluster):
     if page.url == "about:blank":
         page.goto(base)
     page.locator(".login-username").fill("admin")
@@ -12,9 +12,9 @@ def initial(page, base, hosts, repo, shot):
     page.get_by_role("button", name=re.compile("Sign In", re.I)).click()
     page.get_by_text("Launch Install Wizard", exact=True).first.click(timeout=90000)
     cluster_name = page.locator("#cluster-name")
-    cluster_name.press_sequentially("weblab", delay=100)
+    cluster_name.press_sequentially(cluster, delay=100)
     cluster_name.press("Tab")
-    expect(cluster_name).to_have_value("weblab")
+    expect(cluster_name).to_have_value(cluster)
     shot("01-cluster-name")
     forward = page.locator(".wizard-footer button.btn-success")
     if not forward.is_enabled():

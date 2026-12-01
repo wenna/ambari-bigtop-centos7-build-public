@@ -49,7 +49,7 @@ EOF
   cloud-localds "seed$i" userdata metadata
   accel=tcg
   if [[ -c /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; accel=kvm; fi
-  mem=1536; [[ $i != 1 ]] || mem=6144
+  mem=3900; [[ $i != 1 ]] || mem=5000
   qemu-system-x86_64 -accel "$accel" -m "$mem" -smp 2 -display none -daemonize -serial "file:$s/serial$i" \
     -object rng-random,id=rng0,filename=/dev/urandom -device virtio-rng-pci,rng=rng0 \
     -drive "file=disk$i,if=virtio,format=qcow2" -drive "file=seed$i,media=cdrom,readonly=on,format=raw" \
@@ -70,6 +70,8 @@ printf 'slot,address\nbd001,192.168.199.11\nbd002,192.168.199.12\nbd003,192.168.
 sed -i "s|\$HOME/bigtop-deploy|$s|g; s|bd004.prod.example.internal|bd001.field.test|; s|^REQUIRED_MOUNTS=.*|REQUIRED_MOUNTS=/|; s|^WORKER_MOUNTS=.*|WORKER_MOUNTS=''|; s|^SSH_IDENTITY_FILE=.*|SSH_IDENTITY_FILE=$s/deploy|" "$s/site.env"
 sed -i "s|^BOOTSTRAP_IDENTITY_FILE=.*|BOOTSTRAP_IDENTITY_FILE=$s/admin|;s/GENERATE_DEPLOY_KEY=0/GENERATE_DEPLOY_KEY=1/" "$s/access.env"
 sed -i 's|192.0.2.5$|192.168.199.1|;s|192.0.2.0/24|192.168.199.0/24|' "$s/foundation.env"
+jq '.nm_memory_mb=1024 | .nm_vcores=1 | .task_memory_mb=512 | .datanode_dirs=["/data/hdfs/data"] | .nm_local_dirs=["/data/yarn/local"]' "$s/site.json" > "$s/site.small"
+mv "$s/site.small" "$s/site.json"
 mkdir -p "$s/private"
 echo 'machine localhost login admin password admin' > "$s/private/ambari.netrc"
 python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.json" --web "$s/web-install.json" > "$s/wizard-values.txt"
@@ -107,3 +109,7 @@ DIAGNOSTICS
   done
   exit 1
 fi
+
+cd "$workspace"
+export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
+/tmp/field-browser/bin/python cluster/web-lab/browser.py

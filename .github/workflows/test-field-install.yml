@@ -30,4 +30,14 @@ jobs:
           (cd kit && sha256sum -c ../kit-manifest.sha256 && sha256sum --quiet -c SHA256SUMS)
           rm ambari-native-el7.tar.part-*
       - name: Install through the documented non-root entry points
-        run: bash cluster/field-vms.sh
+        run: |
+          python3 -m venv /tmp/field-browser
+          /tmp/field-browser/bin/pip install playwright==1.51.0
+          bash cluster/field-vms.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: field-wizard-evidence
+          path: web-evidence/
+          if-no-files-found: ignore
+          retention-days: 7

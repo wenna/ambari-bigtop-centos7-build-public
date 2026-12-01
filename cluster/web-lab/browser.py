@@ -10,10 +10,22 @@ from playwright.sync_api import sync_playwright
 
 out = Path("web-evidence")
 out.mkdir(exist_ok=True)
-hosts = [f"bd{n:02d}.lab.test" for n in range(1, int(os.environ["AGENT_COUNT"]) + 1)]
 base = "http://" + os.environ["AMBARI_IP"] + ":8080"
-repo = "http://repo.lab.test:8081/app/"
-password = subprocess.check_output(["docker", "exec", hosts[0], "cat", "/root/hive.pass"], text=True).strip()
+if "FIELD_SITE" in os.environ:
+    import csv
+    settings = Path(os.environ["FIELD_SITE"])
+    with (settings / "hosts.csv").open() as stream:
+        hosts = [row["fqdn"] for row in csv.DictReader(stream)]
+    web = json.loads((settings / "web-install.json").read_text())
+    repo = web["application_repo"]
+    cluster = web["cluster_name"]
+    os.environ["HIVE_TEST_JDBC"] = json.loads((settings / "site.json").read_text())["pg_url"]
+    password = (settings / "private/hive.password").read_text().strip()
+else:
+    hosts = [f"bd{n:02d}.lab.test" for n in range(1, int(os.environ["AGENT_COUNT"]) + 1)]
+    cluster = "weblab"
+    repo = "http://repo.lab.test:8081/app/"
+    password = subprocess.check_output(["docker", "exec", hosts[0], "cat", "/root/hive.pass"], text=True).strip()
 
 with sync_playwright() as engine:
     browser = engine.chromium.launch(executable_path=shutil.which("google-chrome"), args=["--disable-dev-shm-usage"])
@@ -40,7 +52,7 @@ with sync_playwright() as engine:
         shot("00-login")
         from initial import initial
         from services import services
-        initial(page, base, hosts, repo, shot)
+        initial(page, base, hosts, repo, shot, cluster)
         services(page, hosts, password, shot)
     except Exception:
         print("URL", page.url.split("?")[0], flush=True)

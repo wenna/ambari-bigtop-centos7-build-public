@@ -1,11 +1,12 @@
 """Exercise steps 4–10 of the BIGTOP cluster installer in Chromium."""
+import os
 import re
 
 from playwright.sync_api import expect
 
 
 SERVICES = {"HDFS", "YARN", "MAPREDUCE2", "TEZ", "HIVE", "SPARK", "ZOOKEEPER"}
-JDBC = "jdbc:postgresql://pg.lab.test:5432/hive?sslmode=verify-full&sslrootcert=/etc/pki/bigtop/ca.crt"
+JDBC = os.environ.get("HIVE_TEST_JDBC", "jdbc:postgresql://pg.lab.test:5432/hive?sslmode=verify-full&sslrootcert=/etc/pki/bigtop/ca.crt")
 NEXT = '.wizard-footer [data-qa="wizard-next"]'
 
 
