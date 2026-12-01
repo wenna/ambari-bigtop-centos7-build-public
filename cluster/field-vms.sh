@@ -28,6 +28,7 @@ for i in 1 2 3; do
   sudo ip link set "bttap$i" master btlab
   sudo ip link set "bttap$i" up
   qemu-img create -q -f qcow2 -F qcow2 -b "$PWD/base" "disk$i" 20G
+  qemu-img create -q -f qcow2 "swap$i" 6G
   cat > userdata <<EOF
 #cloud-config
 fqdn: $host
@@ -38,6 +39,7 @@ users:
     ssh_authorized_keys:
       - $(cat admin.pub)
 runcmd:
+  - mkswap /dev/vdb && swapon /dev/vdb
   - test "$i" = 3 || { mkdir -p /srv/bigtop-kit && mount -o ro LABEL=BIGTOPKIT /srv/bigtop-kit; }
   - sed -i '/^PermitRootLogin /d; 1iPermitRootLogin no' /etc/ssh/sshd_config
   - echo 'Defaults:siteadmin !requiretty' > /etc/sudoers.d/90-field-siteadmin
@@ -52,7 +54,8 @@ EOF
   mem=3900; [[ $i != 1 ]] || mem=5000
   qemu-system-x86_64 -accel "$accel" -m "$mem" -smp 2 -display none -daemonize -serial "file:$s/serial$i" \
     -object rng-random,id=rng0,filename=/dev/urandom -device virtio-rng-pci,rng=rng0 \
-    -drive "file=disk$i,if=virtio,format=qcow2" -drive "file=seed$i,media=cdrom,readonly=on,format=raw" \
+    -drive "file=disk$i,if=virtio,format=qcow2" -drive "file=swap$i,if=virtio,format=qcow2" \
+    -drive "file=seed$i,media=cdrom,readonly=on,format=raw" \
     -drive file=kit.iso,media=cdrom,readonly=on,format=raw -nic "tap,ifname=bttap$i,script=no,downscript=no,model=virtio-net-pci,mac=52:54:00:00:00:0$i"
 done
 for i in 1 2 3; do
