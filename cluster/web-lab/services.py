@@ -1,6 +1,7 @@
 """Exercise steps 4–10 of the BIGTOP cluster installer in Chromium."""
 import os
 import re
+from pathlib import Path
 
 from playwright.sync_api import expect
 
@@ -57,6 +58,14 @@ def assign_masters(page, hosts):
     rows.first.wait_for()
     targets = {"NameNode": hosts[0], "ResourceManager": hosts[1], "HiveServer2": hosts[2],
                "Hive Metastore": hosts[2], "History Server": hosts[1]}
+    if "FIELD_SITE" in os.environ:
+        values = dict(line.split(" — ", 1) for line in
+                      (Path(os.environ["FIELD_SITE"]) / "wizard-values.txt").read_text().splitlines()
+                      if " — " in line)
+        labels = {"SNameNode": "Secondary NameNode", "Timeline Service V2.0 Reader": "Timeline Reader",
+                  "Timeline Service V2": "Timeline Server", "YARN Registry DNS": "YARN Registry DNS",
+                  "Spark History Server": "Spark History Server"}
+        targets = {label: values[key] for label, key in {**{k: k for k in targets}, **labels}.items()}
     for role, host in targets.items():
         row = rows.filter(has=page.locator('[data-qa="component-name"]',
                                            has_text=re.compile(rf"^\s*{re.escape(role)}:\s*$")))
