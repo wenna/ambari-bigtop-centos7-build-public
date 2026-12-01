@@ -110,4 +110,16 @@ fi
 
 cd "$workspace"
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
-/tmp/field-browser/bin/python cluster/web-lab/browser.py
+if ! /tmp/field-browser/bin/python cluster/web-lab/browser.py; then
+  for i in 1 2 3; do
+    ssh "${opts[@]}" "siteadmin@bd00$i.field.test" 'sudo -n /bin/bash -s' <<'FAILED' || true
+hostname -f
+free -m
+df -h /
+ls /etc/yum.repos.d
+journalctl -k --no-pager | grep -Ei 'out of memory|killed process|avc:.*denied' | tail -15
+find /var/lib/ambari-agent/data -name 'errors-*.txt' -size +0 -print0 | xargs -0r grep -hiE 'error|exception|denied|cannot|failed|unable|not found|no such|mirror' | grep -Eiv 'password|secret|token|credential|PG!' | cut -c1-700 | sort -u | tail -70
+FAILED
+  done
+  exit 1
+fi
