@@ -22,6 +22,7 @@ jobs:
           KIT_TAG: ${{ inputs.release }}
         run: |
           [[ $KIT_TAG =~ ^el7-ambari-native-rc-[0-9]+$ ]]
+          sudo rm -rf -- /usr/local/lib/android/sdk
           gh release download "$KIT_TAG" -p 'ambari-native-el7.tar.part-*' -p SHA256SUMS -p kit-manifest.sha256
           sha256sum -c SHA256SUMS
           mkdir kit

@@ -1,74 +1,73 @@
-# CentOS 7.9 上安装 Ambari 和 BIGTOP 3.3.0
+# 从全新主机到 Ambari Web 安装
 
-适用于全新 x86_64 主机。前四步在 Linux 控制机以普通账号执行，第五步在浏览器完成。示例为 10 台，管理节点为 bd004。[所有填写示例](examples/10-nodes/README.md)
+节点使用 CentOS 7.9.2009 x86_64、systemd。下面以 **10 台节点，加 1 台独立的 Ubuntu Server 24.04 x86_64 控制机**为例。控制机兼任内网授时、HTTPS yum 和 PostgreSQL 15 主机。全程使用普通账号，默认 `siteadmin`。本流程创建单实例数据库；使用已有高可用数据库或已有基础服务的站点见[现场操作单](FIELD-SETUP.zh-CN.md)。
 
-### 1. 下载并校验
+### 1. 下载软件，创建现场配置
 
-在空目录下载**同一发布版**的全部 `ambari-native-el7.tar.part-*`、`SHA256SUMS` 和 `kit-manifest.sha256`。执行成功后进入 kit 目录。
+在**控制机**准备可用的 APT 源（企业镜像或联网源），保证控制机和各节点内网互通。控制机至少留出解包、暂存及数据库空间；未挂载交付包的节点另留两份解包空间。在空目录下载同一版本的所有分卷及两个摘要文件，运行：
 
 ```bash
 sha256sum -c SHA256SUMS &&
 mkdir kit && cat ambari-native-el7.tar.part-* | tar xf - -C kit &&
 cd kit && sha256sum -c ../kit-manifest.sha256 && sha256sum --quiet -c SHA256SUMS
-```
-
-### 2. 准备主机和 yum 源
-
-每个节点都挂载或分发同一份受保护的交付目录，示例为 `/srv/bigtop-kit`。确认主机使用 systemd、禁用 root SSH 登录、初始普通管理员可由脚本非交互提权，准备好现场 DNS、NTP、数据盘和两个 PostgreSQL 库。按[上线核对表示例](examples/10-nodes/site-checklist.md)核对。
-
-| 包内目录 | 内容 | 由谁使用 |
-|---|---|---|
-| `yum-staging/` | 已编译的应用 RPM，包括 Ambari、Hadoop、Hive、Tez、Spark、ZooKeeper 和 HBase 相关包 | 管理面安装脚本从节点本地读取；Ambari 页面填写这个目录的内网 URL |
-| `runtime-repo/` | EL7 运行依赖 RPM、CentOS/EPEL 公钥和仓库元数据 | 节点 yum 安装依赖，安装脚本自动配置本地 file:// 仓库 |
-
-两个目录都附带 `repodata/`。仓库管理员可以复用现有内网 Web 服务器，分别发布这两个目录，保留其完整结构。使用 Nginx 时，可参照[地址映射示例](examples/10-nodes/yum-locations.nginx.conf)配置已有 HTTPS 站点，该站点需能读取对应目录。安装器负责各节点的 yum 配置；内网 HTTP(S) 服务由现场提供。无需编译或运行 createrepo。
-
-在控制机查看实际 RPM，在 Server 和每台 Agent 上检查两个现场 URL，均应返回成功。
-
-```bash
-# 控制机，在解包后的 kit 目录
-ls yum-staging/*.rpm
-# 节点，替换为现场地址
-for url in https://yum.prod.example.internal/bigtop/3.3.0/el7/x86_64/ \
-           https://yum.prod.example.internal/runtime/el7/x86_64/; do
-  curl -fsS "${url}repodata/repomd.xml" -o /dev/null || exit 1
-done
-```
-
-### 3. 复制示例并填入现场值
-
-以下命令用于**首次创建**配置目录。已有配置时直接编辑。节点数不同可运行 `ops/generate-inventory.py --help`，按实际数量重新生成 hosts.csv 和 web-install.json，同时调整 bootstrap.csv 及 site.env 中的 AMBARI_FQDN。
-
-```bash
 umask 077
 s="$HOME/bigtop-deploy"
-ex=ops/examples/10-nodes
 mkdir -m 700 "$s" &&
-cp "$ex"/{hosts.csv,bootstrap.csv,access.env,site.env,site.json,web-install.json} "$s/" &&
-cp ../kit-manifest.sha256 "$s/"
+cp ops/examples/10-nodes/{foundation.env,hosts.csv,bootstrap.csv,access.env,site.env,site.json,web-install.json} "$s/" &&
+cp ../kit-manifest.sha256 "$s/" && mkdir "$s/host-keys"
 ```
 
-先改 CSV 的主机、机架、IP 和角色，再填两个 env 的账号、密钥路径、磁盘、NTP、数据库及两个 JSON 的服务参数和仓库 URL。把核验过的 SSH 主机公钥写到 site.env 的 SSH_KNOWN_HOSTS。由 DBA 和密钥管理员预置两个数据库、CA、Server 上的口令文件及 netrc。文件格式逐一见[示例索引](examples/10-nodes/README.md)。然后生成并检查页面填写单。
+| 必填或核对 | 可以沿用的设置 |
+|---|---|
+| `foundation.env` 填控制机真实内网 IP、集群 CIDR；控制机要有可达的上游 NTP，已有可用上游就留空 `UPSTREAM_NTP`，仅允许企业源时填写其地址。 | PostgreSQL、yum、授时的三个示例域名都可保留，脚本把它们解析到控制机。 |
+| `hosts.csv`、`bootstrap.csv` 填每台的 FQDN、机架、角色和 IP；两表 slot 一一对应。非 10 台先用 `python3 ops/generate-inventory.py --nodes 台数 --domain 现场域名 --web-out 新文件` 输出新清单和匹配的 Web JSON。 | 10 台示例选 bd004 为 Ambari Server；若换主机，更新 `site.env` 的 `AMBARI_FQDN` 或留空按角色选择。 |
+| `site.env` 核对真实挂载点；`site.json`、`web-install.json` 核对数据目录及 YARN 内存/核数。 | 初始账号 siteadmin、安装账号 hadoopdeploy、SSH 22、目录 /srv/bigtop-kit 均可照用。[逐文件填写示例](examples/10-nodes/README.md) |
+
+### 2. 建立 SSH 信任
+
+`siteadmin` 在控制机和节点上需能由脚本运行 `sudo -n /bin/bash -s`，节点已禁用 SSH root 登录。通过**节点控制台或可信资产系统**取得每台机器的公钥（控制台命令 `cat /etc/ssh/ssh_host_ed25519_key.pub`），在控制机保存为 `$s/host-keys/对应slot.pub`，如 `bd001.pub`。这是一次性确认机器身份。
+
+在控制机执行下列命令。已有管理员密钥可直接在 access.env 指定其路径。首次仅有密码登录时脚本会逐台提示输入 siteadmin 的 SSH 密码。加密私钥须先加入当前 ssh-agent。
 
 ```bash
-python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.json" \
-  --web "$s/web-install.json" > "$s/wizard-values.txt" && cat "$s/wizard-values.txt"
+mkdir -p -m 700 "$HOME/.ssh"
+test -f "$HOME/.ssh/site-bootstrap" || ssh-keygen -t ed25519 -f "$HOME/.ssh/site-bootstrap"
+bash ops/field-start.sh "$s" trust
 ```
+
+每台显示 `trusted` 后继续。默认由后续账号引导生成独立部署密钥。
+
+### 3. 一键准备 DNS 解析、时间、数据库、yum 和节点文件
+
+仍在**控制机的 kit 目录**运行。初始化仅用于新建站点。防火墙按集群网段放行：控制机→节点 TCP 22；节点→控制机 TCP 443、5432 和 UDP 123；Agent→Ambari Server TCP 8440/8441；管理终端→Ambari TCP 8080。其余数据服务端口见[上线核对表](SITE-ACCEPTANCE.zh-CN.md)。
+
+```bash
+bash ops/field-start.sh "$s" infra &&
+( set -C; umask 077; test -f "$s/private/ambari.netrc" ||
+  printf 'machine localhost login admin password admin\n' > "$s/private/ambari.netrc" ) &&
+bash ops/field-start.sh "$s" nodes
+```
+
+- **域名和时间**：脚本复用已有的正确 DNS 记录，缺失时写入 hosts，发现地址冲突会停止。控制机启动 chrony 并核对上游同步；第 4 步自动为各节点设置主机名、全体节点解析和 chrony 客户端，检查实际偏差。
+- **数据库**：控制机载入随包的 PostgreSQL 15 镜像，创建两个库及独立账号，生成密码和 TLS 证书，并验证应用账号实际登录。数据位于 `/srv/bigtop-foundation/pgdata`。控制机的 `$s/private` 仅限管理员读取并需备份；默认证书有效期一年，纳入现场续期计划。上例的 netrc 使用新 Ambari 的首次登录口令，轮换后同步更新 Server 上的 API_NETRC。
+- **yum 和文件**：脚本安装 Nginx，仅发布 `yum-staging/`（已编译的应用 RPM）和 `runtime-repo/`（系统依赖）。各节点已有同版只读 kit 时复用，否则自动复制并校验；随后下发 CA 和所需凭据，从每个节点实测两个 HTTPS 仓库。每台显示 `both repositories verified` 后继续。
 
 ### 4. 安装 Ambari
 
-先查看目标节点与授权动作，复核后执行后两行。脚本负责 sudo 提权。
+在控制机生成页面填写单，核对授权目标，然后安装：
 
 ```bash
+python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.json" \
+  --web "$s/web-install.json" > "$s/wizard-values.txt" &&
 bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" plan
 mkdir "$s/review" && bash ops/deploy-cluster.sh "$s/site.env" ambari --export-actions "$s/review"
-# 审阅 review 目录下各节点的命令后执行
+# 审阅 review 中各节点的动作后执行
 bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" apply &&
 bash ops/deploy-cluster.sh "$s/site.env" ambari
 ```
 
-看到 `All 10 inventory hosts HEALTHY`（数量随清单变化）后，打开管理网的 `http://实际Ambari主机:8080` 或现场 HTTPS 地址。
+看到 `All 10 inventory hosts HEALTHY`（数量与清单一致）后，用浏览器打开 `http://实际Ambari主机:8080`。首次在受限管理网用 Ambari 账号 admin 登录。
 
-### 5. 在 Ambari 页面安装 Hadoop 组件
+### 5. 在 Ambari 页面安装服务
 
-打开 **Launch Install Wizard** → **BIGTOP-3.3.0** → **Use Local Repository**。仅保留 **redhat7**，Base URL 填第三步填写单中的 **application_repo 对应地址**。选择 **Perform manual registration**，留空 SSH 私钥。按填写单选服务、分配角色、填写磁盘及资源。Hive 选 **Existing PostgreSQL** 并执行 **Test Connection**。单 nameservice 集群将 Router 设为 none。在 **Review** 确认并提交，完成后核对服务检查和业务作业。[页面截图与逐屏说明](WEB-INSTALL.zh-CN.md) · [HA 启用和容灾验收](SITE-ACCEPTANCE.zh-CN.md)
+打开 **Launch Install Wizard → BIGTOP-3.3.0 → Use Local Repository**。仅保留 **redhat7**，Base URL 复制 `wizard-values.txt` 中的 **Base URL**。选 **Perform manual registration**，SSH 私钥栏留空。按填写单选择服务和主机，Hive 选 **Existing PostgreSQL**，从控制机受限文件 `$s/private/hive.password` 取口令并点 **Test Connection**。单 nameservice 的 Router 选 none。核对 **Review** 后提交，看到 **Summary** 后运行服务检查。需要 HA 的集群再启用 NN/RM 双机并做切换验收。[向导截图](WEB-INSTALL.zh-CN.md) · [HA 与容灾签收](SITE-ACCEPTANCE.zh-CN.md)

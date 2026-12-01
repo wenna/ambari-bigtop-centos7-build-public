@@ -13,25 +13,13 @@ genisoimage -quiet -r -V BIGTOPKIT -o kit.iso "$workspace/kit"
 sudo ip link add btlab type bridge
 sudo ip addr add 192.168.199.1/24 dev btlab
 sudo ip link set btlab up
-for i in 1 2 3; do printf '192.168.199.1%d bd00%d.field.test\n' "$i" "$i"; done > names
-echo '192.168.199.1 pg.field.test' >> names
-sudo tee -a /etc/hosts < names >/dev/null
 sudo dnsmasq --interface=btlab --bind-interfaces --except-interface=lo --no-resolv \
   --dhcp-range=192.168.199.11,192.168.199.13,12h \
   --dhcp-host=52:54:00:00:00:01,192.168.199.11 --dhcp-host=52:54:00:00:00:02,192.168.199.12 --dhcp-host=52:54:00:00:00:03,192.168.199.13
-sudo systemctl stop chrony
-printf 'bindaddress 192.168.199.1\nlocal stratum 8\nallow 192.168.199.0/24\n' > ntp.conf
-sudo install -m 0644 ntp.conf /etc/chrony/chrony.conf
-sudo chronyd -x -f /etc/chrony/chrony.conf
-docker load -i "$workspace/kit/runtimes/postgres15-image.tar.gz"
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=pg.field.test' -addext 'subjectAltName=DNS:pg.field.test' -keyout pg.key -out pg.crt 2>/dev/null
-password="PG!$(openssl rand -hex 16)"
-echo "::add-mask::$password"
-sudo chown "$(docker run --rm offline/postgres:15 id -u postgres)" pg.key
-chmod 644 pg.crt
-docker run -d --name field-db --network host -v "$PWD/pg.key:/var/tmp/pg.key:ro" -v "$PWD/pg.crt:/var/tmp/pg.crt:ro" \
-  -e POSTGRES_DB=ambari -e POSTGRES_USER=ambari -e POSTGRES_PASSWORD="$password" offline/postgres:15 \
-  -c listen_addresses=192.168.199.1 -c ssl=on -c ssl_key_file=/var/tmp/pg.key -c ssl_cert_file=/var/tmp/pg.crt
+# Private network has no upstream time server. Simulate a trusted lab clock.
+sudo mkdir -p /etc/chrony/conf.d
+printf 'local stratum 8\n' | sudo tee /etc/chrony/conf.d/ci-clock.conf >/dev/null
+mkdir host-keys
 ssh-keygen -q -t ed25519 -N '' -f admin
 opts=(-i "$s/admin" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$s/known_hosts" -o ConnectTimeout=3)
 for i in 1 2 3; do
@@ -50,8 +38,7 @@ users:
     ssh_authorized_keys:
       - $(cat admin.pub)
 runcmd:
-  - mkdir -p /srv/bigtop-kit /etc/bigtop-deploy /etc/pki/bigtop
-  - mount -o ro LABEL=BIGTOPKIT /srv/bigtop-kit
+  - test "$i" = 3 || { mkdir -p /srv/bigtop-kit && mount -o ro LABEL=BIGTOPKIT /srv/bigtop-kit; }
   - sed -i '/^PermitRootLogin /d; 1iPermitRootLogin no' /etc/ssh/sshd_config
   - echo 'Defaults:siteadmin !requiretty' > /etc/sudoers.d/90-field-siteadmin
   - chmod 440 /etc/sudoers.d/90-field-siteadmin
@@ -72,37 +59,24 @@ for i in 1 2 3; do
   host=bd00$i.field.test
   for attempt in {1..120}; do grep -q '^ssh-ed25519 ' "serial$i" && break; sleep 4; done
   key=$(grep -m1 '^ssh-ed25519 ' "serial$i" | tr -d '\r') || { tail -40 "serial$i"; exit 1; }
-  printf '%s,192.168.199.1%d %s\n' "$host" "$i" "$key" >> known_hosts
-  ssh "${opts[@]}" "siteadmin@$host" 'hostname -f; ps -p 1 -o comm=; test -r /srv/bigtop-kit/SHA256SUMS'
+  printf '%s\n' "$key" > "$s/host-keys/bd00$i.pub"
 done
-{
-  echo 'set -eu; umask 077'
-  printf '%s\n' "echo '$password' > /etc/bigtop-deploy/ambari-db.password"
-  echo 'echo "machine localhost login admin password admin" > /etc/bigtop-deploy/ambari.netrc'
-  echo "cat > /etc/pki/bigtop/postgres-ca.crt <<'CERT'"
-  cat pg.crt; echo CERT
-  echo 'chmod 644 /etc/pki/bigtop/postgres-ca.crt'
-} | ssh "${opts[@]}" siteadmin@bd001.field.test 'sudo -n /bin/bash -s'
 cd "$workspace/kit"
-python3 ops/generate-inventory.py --nodes 3 --domain field.test --web-out "$s/web.json" > "$s/hosts.csv"
+ex=ops/examples/10-nodes
+cp "$ex"/{access.env,site.env,site.json,foundation.env} "$s/"
+cp ../kit-manifest.sha256 "$s/"
+python3 ops/generate-inventory.py --nodes 3 --domain field.test --web-out "$s/web-install.json" > "$s/hosts.csv"
 printf 'slot,address\nbd001,192.168.199.11\nbd002,192.168.199.12\nbd003,192.168.199.13\n' > "$s/bootstrap.csv"
-cp ops/site.env.example "$s/site.env"
-cat >> "$s/site.env" <<EOF
-INVENTORY=$s/hosts.csv
-BOOTSTRAP_INVENTORY=$s/bootstrap.csv
-PREPARE_OS=1
-SSH_USER=fielddeploy
-SSH_KNOWN_HOSTS=$s/known_hosts
-SSH_IDENTITY_FILE=$s/deploy
-PG_HOST=pg.field.test
-NTP_SOURCES=192.168.199.1
-REQUIRED_MOUNTS=/
-WORKER_MOUNTS=''
-MIN_FREE_MIB=1024
-MANIFEST_SHA256=$(cut -d' ' -f1 ../kit-manifest.sha256)
-EOF
-printf 'BOOTSTRAP_USER=siteadmin\nBOOTSTRAP_IDENTITY_FILE=%q\nGENERATE_DEPLOY_KEY=1\n' "$s/admin" > "$s/access.env"
+sed -i "s|\$HOME/bigtop-deploy|$s|g; s|bd004.prod.example.internal|bd001.field.test|; s|^REQUIRED_MOUNTS=.*|REQUIRED_MOUNTS=/|; s|^WORKER_MOUNTS=.*|WORKER_MOUNTS=''|; s|^SSH_IDENTITY_FILE=.*|SSH_IDENTITY_FILE=$s/deploy|" "$s/site.env"
+sed -i "s|^BOOTSTRAP_IDENTITY_FILE=.*|BOOTSTRAP_IDENTITY_FILE=$s/admin|;s/GENERATE_DEPLOY_KEY=0/GENERATE_DEPLOY_KEY=1/" "$s/access.env"
+sed -i 's|192.0.2.5$|192.168.199.1|;s|192.0.2.0/24|192.168.199.0/24|' "$s/foundation.env"
+mkdir -p "$s/private"
+echo 'machine localhost login admin password admin' > "$s/private/ambari.netrc"
+python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.json" --web "$s/web-install.json" > "$s/wizard-values.txt"
+for stage in trust infra nodes; do bash ops/field-start.sh "$s" "$stage"; done
 bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" plan
+mkdir "$s/review"
+bash ops/deploy-cluster.sh "$s/site.env" ambari --export-actions "$s/review"
 bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" apply
 ssh "${opts[@]}" siteadmin@bd001.field.test 'sudo -n /bin/bash -s' <<'SAMPLE' > "$s/start-sample" 2>&1 &
 for step in {1..600}; do

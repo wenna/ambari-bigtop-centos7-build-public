@@ -4,6 +4,7 @@
 
 | 文件 | 用途与修改位置 |
 |---|---|
+| [foundation.env](foundation.env) | 专用 Ubuntu 控制机的内网 IP、集群网段、授时别名和可选上游。field-start.sh 按它搭建 PostgreSQL、HTTPS yum 和时间服务。 |
 | [hosts.csv](hosts.csv) | 控制机。每台一行，填写 slot、完整域名、真实机架和角色。 |
 | [bootstrap.csv](bootstrap.csv) | 控制机。PREPARE_OS=1 时逐台填初始 IP，同 hosts.csv 通过 slot 对应。 |
 | [access.env](access.env) | 控制机。填写已有初始管理员及私钥路径，选择生成或复用部署密钥。 |
