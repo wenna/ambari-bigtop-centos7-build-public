@@ -60,7 +60,7 @@ def assign_masters(page, hosts):
                "Hive Metastore": hosts[2], "History Server": hosts[1]}
     if "FIELD_SITE" in os.environ:
         values = dict(line.split(" — ", 1) for line in
-                      (Path(os.environ["FIELD_SITE"]) / "wizard-values.txt").read_text().splitlines()
+                      (Path(os.environ["FIELD_SITE"]) / "wizard-values.txt").read_text().split("HA 变更窗口", 1)[0].splitlines()
                       if " — " in line)
         labels = {"SNameNode": "Secondary NameNode", "Timeline Service V2.0 Reader": "Timeline Reader",
                   "Timeline Service V2": "Timeline Server", "YARN Registry DNS": "YARN Registry DNS",
