@@ -42,6 +42,9 @@ fi
 (cd "$kit"; printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --status -c -; sha256sum --quiet -c SHA256SUMS)
 if [[ $mode == infra ]]; then
   install -d -m 0700 "$private"
+  if [[ ! -e $private/ambari.netrc ]]; then
+    (set -C; printf 'machine localhost login admin password admin\n' > "$private/ambari.netrc")
+  fi
   for f in admin ambari hive; do
     if [[ ! -e $private/$f.password ]]; then printf 'PG!%s\n' "$(openssl rand -hex 32)" > "$private/$f.password"; fi
   done
@@ -105,6 +108,20 @@ put "$cert" "$PG_CA" 0644
 put "$cert" "$hca" 0644
 put "$cert" /etc/pki/ca-trust/source/anchors/bigtop-field.crt 0644
 update-ca-trust extract
+# Retired mirrorlists can make yum fail before it consults the two verified repos.
+# Preserve edited enterprise configurations and all originals.
+for conf in /etc/yum.repos.d/CentOS-*.repo; do
+  [[ -f $conf ]] || continue
+  grep -Eq '^mirrorlist=https?://mirrorlist\.centos\.org/' "$conf" || continue
+  expected=$(rpm -q --dump centos-release | awk -v file="$conf" '$1==file {print $4}')
+  case ${#expected} in 32) hash=md5sum;; 64) hash=sha256sum;; *) continue;; esac
+  if [[ $("$hash" "$conf" | cut -d' ' -f1) == "$expected" ]]; then
+    [[ ! -e $conf.bigtop-saved ]]
+    mv -- "$conf" "$conf.bigtop-saved"
+  else
+    echo "Review enabled CentOS mirrorlists in locally modified $conf"
+  fi
+done
 for path in "$app" "$runtime"; do curl -fsS "https://$webhost:$webport${path}repodata/repomd.xml" -o /dev/null; done
 NODE
     if [[ $server == 1 ]]; then

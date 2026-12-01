@@ -70,6 +70,15 @@ if [[ ! -e /opt/jdk17 ]]; then
   mv -Tn "$jdk_stage" /opt/jdk17
 fi
 /opt/jdk17/bin/java -version 2>&1 | grep '17.0.21'
+ca=/etc/pki/ca-trust/source/anchors/bigtop-field.crt
+if (( management_only )) && [[ $2 == server && -s $ca ]]; then
+  keytool=/opt/jdk17/bin/keytool
+  if "$keytool" -list -cacerts -storepass changeit -alias bigtop-field >/dev/null 2>&1; then
+    cmp <("$keytool" -exportcert -cacerts -storepass changeit -alias bigtop-field) <(openssl x509 -in "$ca" -outform DER)
+  else
+    "$keytool" -importcert -cacerts -storepass changeit -alias bigtop-field -file "$ca" -noprompt
+  fi
+fi
 if [[ -e /opt/cluster/postgresql.jar ]]; then
   cmp "$kit/runtimes/postgresql.jar" /opt/cluster/postgresql.jar
 else

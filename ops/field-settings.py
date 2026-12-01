@@ -27,7 +27,7 @@ ca = parse_qs(jdbc.query).get("sslrootcert", [""])[0]
 if not (infra in net and all(ipaddress.IPv4Address(ip) in net and ip != str(infra) for ip in peers)):
     sys.exit("Check INFRA_IP, CLUSTER_CIDR and node addresses")
 if not (app.scheme == runtime.scheme == "https" and app.netloc == runtime.netloc and
-        app.path != runtime.path and all(re.fullmatch(r"/(?:[a-zA-Z0-9._-]+/)+", u.path)
+        app.username is None and app.path != runtime.path and all(re.fullmatch(r"/(?:[a-zA-Z0-9._-]+/)+", u.path)
         and ".." not in u.path and not u.query and not u.fragment for u in (app,runtime))):
     sys.exit("Use two distinct HTTPS directory URLs on the same internal repository host")
 if not (jdbc.scheme == "postgresql" and jdbc.hostname == env["PG_HOST"] and

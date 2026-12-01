@@ -4,9 +4,11 @@
 
 ## 进入向导前
 
+新建站点先完成[快速安装第 1–4 步](QUICKSTART.zh-CN.md)，保留生成的 `wizard-values.txt`，然后直接从下文「创建集群与分配角色」开始。以下准备说明供复用已有基础服务的站点核对。
+
 由站点在系统镜像或配置管理中禁用 root SSH 登录（`PermitRootLogin no`）。已有非 root 初始管理员可按[现场配置与安装操作单](FIELD-SETUP.zh-CN.md) 批量建立专用部署账号、分发公钥并授权。保留 SSH 指纹核验。服务端的数据库密码文件和 API 凭据可以由站点密钥管理系统下发。进入向导前，用该操作单第 5 节的命令生成本站的页面填写单。
 
-从普通部署账号（示例 `clusterops`）启动控制机安装命令，通过同名普通账号登录各节点。向导使用 **Perform manual registration** 复用已注册 Agent，SSH 私钥栏留空。控制机及远端 SSH 会话的 UID 均须大于 0。当前系统 RPM 交付仍通过 sudo 安装软件、写入系统目录和注册服务，Ambari Agent 也承担特权安装任务。运维人员直接执行交付脚本，系统操作由脚本非交互提权。
+从普通部署账号（默认 `hadoopdeploy`）启动控制机安装命令，通过同名普通账号登录各节点。向导使用 **Perform manual registration** 复用已注册 Agent，SSH 私钥栏留空。控制机及远端 SSH 会话的 UID 均须大于 0。当前系统 RPM 交付仍通过 sudo 安装软件、写入系统目录和注册服务，Ambari Agent 也承担特权安装任务。运维人员直接执行交付脚本，系统操作由脚本非交互提权。
 
 **页面向导已在三台 CentOS 7.9 x86_64 主机容器上走到 Summary。** 选定七项服务后，YARN 的包清单会自动拉入内嵌 Timeline 存储所需的 HBase 2.4.17 RPM。无需在服务选择页另选 HBase。
 

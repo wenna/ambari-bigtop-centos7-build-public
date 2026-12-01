@@ -72,8 +72,6 @@ sed -i "s|^BOOTSTRAP_IDENTITY_FILE=.*|BOOTSTRAP_IDENTITY_FILE=$s/admin|;s/GENERA
 sed -i 's|192.0.2.5$|192.168.199.1|;s|192.0.2.0/24|192.168.199.0/24|' "$s/foundation.env"
 jq '.nm_memory_mb=1024 | .nm_vcores=1 | .task_memory_mb=512 | .datanode_dirs=["/data/hdfs/data"] | .nm_local_dirs=["/data/yarn/local"]' "$s/site.json" > "$s/site.small"
 mv "$s/site.small" "$s/site.json"
-mkdir -p "$s/private"
-echo 'machine localhost login admin password admin' > "$s/private/ambari.netrc"
 python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.json" --web "$s/web-install.json" > "$s/wizard-values.txt"
 for stage in trust infra nodes; do bash ops/field-start.sh "$s" "$stage"; done
 bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" plan
