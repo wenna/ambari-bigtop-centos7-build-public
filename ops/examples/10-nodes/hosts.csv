@@ -1,0 +1,11 @@
+slot,fqdn,rack,roles
+bd001,bd001.prod.example.internal,rack-1,namenode zkfc journalnode zookeeper
+bd002,bd002.prod.example.internal,rack-2,namenode zkfc journalnode zookeeper resourcemanager
+bd003,bd003.prod.example.internal,rack-3,journalnode zookeeper resourcemanager jobhistory
+bd004,bd004.prod.example.internal,rack-1,ambari-server metastore hiveserver2
+bd005,bd005.prod.example.internal,rack-2,metastore hiveserver2 sparkhistory
+bd006,bd006.prod.example.internal,rack-3,datanode nodemanager
+bd007,bd007.prod.example.internal,rack-1,datanode nodemanager
+bd008,bd008.prod.example.internal,rack-2,datanode nodemanager
+bd009,bd009.prod.example.internal,rack-3,datanode nodemanager
+bd010,bd010.prod.example.internal,rack-1,datanode nodemanager

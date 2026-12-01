@@ -16,6 +16,16 @@ jobs:
           python3 -m unittest discover -s tests
           bash tests/test_ambari_bootstrap.sh
           bash tests/test_os_preflight.sh
+      - name: Verify the filled ten-node examples using the operator entry points
+        run: |
+          site="$HOME/bigtop-deploy"
+          test ! -e "$site"
+          mkdir -p "$site/review"
+          cp ops/examples/10-nodes/{site.env,hosts.csv,access.env,site.json,web-install.json,bootstrap.csv} "$site/"
+          sha256sum ops/site.env.example > "$site/kit-manifest.sha256"
+          bash ops/bootstrap-access.sh "$site/site.env" "$site/access.env" plan
+          bash ops/deploy-cluster.sh "$site/site.env" ambari --export-actions "$site/review"
+          python3 ops/web-install-values.py --inventory "$site/hosts.csv" --site "$site/site.json" --web "$site/web-install.json" | diff -u ops/examples/10-nodes/wizard-values.txt -
       - name: Verify account bootstrap and field templates on CentOS 7.9
         run: bash tests/test_access_el7.sh
       - name: Assemble a new offline kit
@@ -32,11 +42,12 @@ jobs:
           cp -a manifests ops production kit/
           cp cluster/provision-node.sh kit/cluster/
           cp docs/runtime-baseline.md kit/DEPENDENCIES.zh-CN.md
-          sed -e 's@](FIELD-SETUP.zh-CN.md)@](ops/FIELD-SETUP.zh-CN.md)@g' -e 's@](WEB-INSTALL.zh-CN.md)@](ops/WEB-INSTALL.zh-CN.md)@g' ops/AMBARI.zh-CN.md > kit/INSTALL.zh-CN.md
+          sed -E 's@\]\((examples/|[A-Z-]+\.zh-CN\.md)@](ops/\1@g' ops/QUICKSTART.zh-CN.md > kit/INSTALL.zh-CN.md
+          zip -qr field-examples-10.zip ops/examples/10-nodes ops/*.zh-CN.md ops/README.md ops/web-*.png
           git archive "$GITHUB_SHA" -o kit/build-source.tar.gz
           (cd kit && sha256sum --quiet -c manifests/runtime-SHA256SUMS && find . -type f ! -path ./SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           (cd kit && sha256sum SHA256SUMS) > kit-manifest.sha256
           tar cf - -C kit . | split -b 950M -d -a 2 - delivery/ambari-native-el7.tar.part-
           (cd delivery && sha256sum *.part-* > SHA256SUMS && sha256sum -c SHA256SUMS)
           cat delivery/*.part-* | python3 scripts/check-operations-stream.py 287 63
-          gh release create "el7-ambari-native-rc-$GITHUB_RUN_ID" --draft --target "$GITHUB_SHA" --title 'CentOS 7.9 x86_64 · Ambari Web 安装候选包，含 HBase 2.4.17' --notes '下载所有分卷并核对 SHA256SUMS。以普通账号执行 ambari 阶段，由脚本非交互提权。随后按 WEB-INSTALL.zh-CN.md 在浏览器分配角色并安装服务。' delivery/* kit-manifest.sha256 kit/INSTALL.zh-CN.md kit/ops/WEB-INSTALL.zh-CN.md kit/ops/web-*.png kit/DEPENDENCIES.zh-CN.md kit/manifests/runtime-versions.tsv kit/manifests/application-rpm-requires.txt kit/manifests/ats-hbase.sha256 kit/ops/FIELD-SETUP.zh-CN.md kit/ops/access.env.example kit/ops/site.env.example kit/ops/web-install.example.json kit/ops/SITE-ACCEPTANCE.zh-CN.md
+          gh release create "el7-ambari-native-rc-$GITHUB_RUN_ID" --draft --target "$GITHUB_SHA" --title 'CentOS 7.9 x86_64 · Ambari Web 安装候选包，含 HBase 2.4.17' --notes '下载所有分卷并核对 SHA256SUMS。以普通账号执行 ambari 阶段，由脚本非交互提权。随后按 WEB-INSTALL.zh-CN.md 在浏览器分配角色并安装服务。' delivery/* kit-manifest.sha256 kit/INSTALL.zh-CN.md kit/ops/WEB-INSTALL.zh-CN.md kit/ops/web-*.png kit/DEPENDENCIES.zh-CN.md kit/manifests/runtime-versions.tsv kit/manifests/application-rpm-requires.txt kit/manifests/ats-hbase.sha256 kit/ops/FIELD-SETUP.zh-CN.md kit/ops/access.env.example kit/ops/site.env.example kit/ops/web-install.example.json kit/ops/SITE-ACCEPTANCE.zh-CN.md field-examples-10.zip

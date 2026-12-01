@@ -1,0 +1,14 @@
+[bigtop-ambari-local]
+name=Verified offline BIGTOP application RPMs
+baseurl=file:///srv/bigtop-kit/yum-staging/
+enabled=1
+gpgcheck=0
+metadata_expire=0
+
+[bigtop-runtime-local]
+name=Verified offline EL7 runtime RPMs
+baseurl=file:///srv/bigtop-kit/runtime-repo/
+enabled=1
+gpgcheck=1
+gpgkey=file:///srv/bigtop-kit/runtime-repo/keys/RPM-GPG-KEY-CentOS-7 file:///srv/bigtop-kit/runtime-repo/keys/RPM-GPG-KEY-EPEL-7
+metadata_expire=0

@@ -1,0 +1,52 @@
+Get Started — prod
+Select Version — BIGTOP-3.3.0 / Use Local Repository / redhat7
+Base URL — https://yum.prod.example.internal/bigtop/3.3.0/el7/x86_64/
+系统依赖仓库（各节点 yum） — https://yum.prod.example.internal/runtime/el7/x86_64/
+Target Hosts — Perform manual registration
+bd001.prod.example.internal
+bd002.prod.example.internal
+bd003.prod.example.internal
+bd004.prod.example.internal
+bd005.prod.example.internal
+bd006.prod.example.internal
+bd007.prod.example.internal
+bd008.prod.example.internal
+bd009.prod.example.internal
+bd010.prod.example.internal
+Choose Services — HDFS, YARN + MapReduce2, ZooKeeper, Tez, Hive, Spark
+NameNode — bd001.prod.example.internal
+Secondary NameNode — bd002.prod.example.internal
+ResourceManager — bd002.prod.example.internal
+Timeline Reader — bd002.prod.example.internal
+Timeline Server — bd002.prod.example.internal
+YARN Registry DNS — bd002.prod.example.internal
+ZooKeeper Server — bd001.prod.example.internal, bd002.prod.example.internal, bd003.prod.example.internal
+History Server — bd003.prod.example.internal
+Hive Metastore — bd004.prod.example.internal, bd005.prod.example.internal
+HiveServer2 — bd004.prod.example.internal, bd005.prod.example.internal
+Spark History Server — bd005.prod.example.internal
+DataNode — bd006.prod.example.internal, bd007.prod.example.internal, bd008.prod.example.internal, bd009.prod.example.internal, bd010.prod.example.internal
+NodeManager — bd006.prod.example.internal, bd007.prod.example.internal, bd008.prod.example.internal, bd009.prod.example.internal, bd010.prod.example.internal
+Clients — bd004.prod.example.internal, bd005.prod.example.internal
+Router — none
+Hive Database — Existing PostgreSQL
+Database Name — hive
+Database Username — hive_catalog
+JDBC URL — jdbc:postgresql://pg-writer.prod.example.internal:5432/hive?sslmode=verify-full&sslrootcert=/etc/pki/hive/pg-ca.crt
+Driver — org.postgresql.Driver
+Password — 从现场密钥系统取得，在页面输入后执行 Test Connection
+dfs.namenode.name.dir — /data/bigtop/hdfs/name
+dfs.datanode.data.dir — /disk1/hdfs/data,/disk2/hdfs/data
+yarn.nodemanager.local-dirs — /disk1/yarn/local,/disk2/yarn/local
+yarn.nodemanager.log-dirs — /disk1/yarn/logs
+yarn.nodemanager.resource.memory-mb — 32768
+yarn.nodemanager.resource.cpu-vcores — 12
+YARN queue — default
+Tez HDFS archive — /bigtop/apps/3.3.0/tez/tez.tar.gz
+服务账号 — {"hdfs": "hdfs", "yarn": "yarn", "mapred": "mapred", "hive": "hive", "spark": "spark", "zookeeper": "zookeeper"}
+HA 变更窗口（首次向导完成后）
+Nameservice — prod
+NameNode / ZKFC — bd001.prod.example.internal, bd002.prod.example.internal
+JournalNode — bd001.prod.example.internal, bd002.prod.example.internal, bd003.prod.example.internal
+ResourceManager — bd002.prod.example.internal, bd003.prod.example.internal
+Fencing — hdfs port 22 key /etc/security/hadoop/fencing/id_rsa

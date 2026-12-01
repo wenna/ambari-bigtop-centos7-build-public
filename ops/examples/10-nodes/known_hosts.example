@@ -1,0 +1,11 @@
+# Format illustration only. Replace every key with its verified site host key.
+bd001.prod.example.internal,192.0.2.11 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC+OhXxxZN9c/aD6IMzbq7P2q1ibEovo/UXKicQVaJGd
+bd002.prod.example.internal,192.0.2.12 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXjsqNHPippqe6sM9VepnyGOkvA7gbqc3cwliZAQ+m4
+bd003.prod.example.internal,192.0.2.13 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZup4FH+nu1uc2LT36G6ZUbRQy/SGCh2E1Wp13GqUIk
+bd004.prod.example.internal,192.0.2.14 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCiDW7tzzTWVOT7cSYFGneZjnkAu77xr+tF9qI/ZOOm
+bd005.prod.example.internal,192.0.2.15 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMJHy+5dpIiWv6A+791lv/4BgoNdgQmjkZbSj4AjhSa2
+bd006.prod.example.internal,192.0.2.16 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMC13mEbSBCy+rto0nOCNljBGP5Y85DzL3l3X/piTvJm
+bd007.prod.example.internal,192.0.2.17 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINUdxjWoQK/fNXeqGEaUq2SWmAFd3ssuJ3UqoTDroWAq
+bd008.prod.example.internal,192.0.2.18 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFh2YpYKimGGowbH5egx10Y763OnXgwWASJifsjMkd1r
+bd009.prod.example.internal,192.0.2.19 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICozM+IaerchJpmLTjmKhK5gBInvvnLv8CbJlKMxjITb
+bd010.prod.example.internal,192.0.2.20 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGUTssBQc4MU2dAuqiVJggHTeULEu/7V26jrP4FTCzaj
