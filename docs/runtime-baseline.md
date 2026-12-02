@@ -17,3 +17,5 @@
 已从无已安装 RPM 的 installroot 解析运维角色依赖，在干净 CentOS 7 容器中使用两个 file:// 源且关闭网络，执行同一组服务端和客户端 yum 安装。依赖检查覆盖 cluster/packages.txt 列出的部署角色。可选的调试、示例和扩展服务不属于默认安装角色。数据库使用归档 OCI 镜像时，数据库主机需提供支持 docker load 的容器引擎；选择企业数据库时集群节点无需安装容器引擎。现有服务器的第三方 RPM、操作系统基线、磁盘和安全域须按部署手册检查。
 
 [离线依赖解析、签名核对、断网安装与归档](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/44273252473)
+
+共节点控制机候选包另含 controller-repo/，其签名 EL7 RPM 提供 Nginx、Docker Engine、MIT Kerberos 服务端/客户端及依赖。交付清单以各 RPM 文件名和校验值为准。含 manifests/security-rpms.sha256 的版本增加 Phoenix 5.1.3、Ranger 2.4.0 及选定插件；Ranger Kylin 插件未纳入此构建。

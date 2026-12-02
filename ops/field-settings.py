@@ -44,7 +44,7 @@ for value in (app.hostname, env["PG_HOST"], env["TIME_NAME"]):
         sys.exit("Invalid infrastructure DNS name")
 dbvalues = (env["PG_USER"], env["PG_DATABASE"], site["pg_user"], web["hive_database"])
 if (any(not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", x) or x in ("postgres","template0","template1") for x in dbvalues)
-    or dbvalues[0] == dbvalues[2] or dbvalues[1] == dbvalues[3]):
+    or "ranger" in dbvalues or dbvalues[0] == dbvalues[2] or dbvalues[1] == dbvalues[3]):
     sys.exit("Use distinct application roles and databases")
 if not re.fullmatch(r"/etc/[a-zA-Z0-9_./-]+",ca) or ".." in ca:
     sys.exit("Invalid Hive CA path")

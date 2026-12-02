@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<metainfo><schemaVersion>2.0</schemaVersion><services><service>
+  <name>PHOENIX</name><displayName>Phoenix</displayName>
+  <comment>Apache Phoenix JDBC and SQL client for HBase</comment><version>5.1.3</version>
+  <requiredServices><service>HBASE</service></requiredServices>
+  <components><component><name>PHOENIX_CLIENT</name><displayName>Phoenix Client</displayName>
+    <category>CLIENT</category><cardinality>1+</cardinality>
+    <commandScript><script>scripts/phoenix_client.py</script><scriptType>PYTHON</scriptType><timeout>600</timeout></commandScript>
+  </component></components>
+  <osSpecifics><osSpecific><osFamily>redhat7</osFamily><packages><package><name>phoenix</name></package></packages></osSpecific></osSpecifics>
+</service></services></metainfo>

@@ -102,7 +102,9 @@ for i in {1..60}; do
   if docker exec bigtop-field-db sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isready -p "$1"' _ "$PG_PORT" >/dev/null 2>&1; then break; fi
   sleep 2
 done
-for pair in "$PG_USER $PG_DATABASE ambari" "$huser $hdb hive"; do
+pairs=("$PG_USER $PG_DATABASE ambari" "$huser $hdb hive")
+if [[ -f $kit/manifests/security-rpms.sha256 ]]; then pairs+=("ranger ranger ranger"); fi
+for pair in "${pairs[@]}"; do
   read -r user db file <<< "$pair"
   secret=$(cat "$private/$file.password")
   [[ $secret =~ ^PG![a-f0-9]{64}$ ]]

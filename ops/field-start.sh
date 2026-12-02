@@ -45,7 +45,7 @@ if [[ $mode == infra ]]; then
   if [[ ! -e $private/ambari.netrc ]]; then
     (set -C; printf 'machine localhost login admin password admin\n' > "$private/ambari.netrc")
   fi
-  for f in admin ambari hive; do
+  for f in admin ambari hive ranger; do
     if [[ ! -e $private/$f.password ]]; then printf 'PG!%s\n' "$(openssl rand -hex 32)" > "$private/$f.password"; fi
   done
   if [[ ! -e $private/tls.crt && ! -e $private/tls.key ]]; then
@@ -109,10 +109,10 @@ put "$cert" "$hca" 0644
 put "$cert" /etc/pki/ca-trust/source/anchors/bigtop-field.crt 0644
 update-ca-trust extract
 if [[ -d $KIT_ROOT/controller-repo ]]; then
-  rpm --import "$KIT_ROOT"/controller-repo/keys/RPM-GPG-KEY-CentOS-7
+  rpm --import "$KIT_ROOT"/controller-repo/keys/RPM-GPG-KEY-{CentOS-7,EPEL-7}
   conf=/etc/yum.repos.d/bigtop-kerberos.repo
   staged=$(mktemp)
-  printf '[bigtop-kerberos]\nname=Signed EL7 MIT Kerberos clients\nbaseurl=file://%s/controller-repo/\ngpgcheck=1\nenabled=1\nincludepkgs=krb5-*,libkadm5,libverto*,libss,libcom_err,keyutils-libs*,libselinux*\n' "$KIT_ROOT" > "$staged"
+  printf '[bigtop-kerberos]\nname=Signed EL7 MIT Kerberos clients\nbaseurl=file://%s/controller-repo/\ngpgcheck=1\nenabled=1\nexclude=docker*,containerd*,container-selinux,nginx*\n' "$KIT_ROOT" > "$staged"
   [[ ! -e $conf ]] || cmp "$conf" "$staged"
   install -m 0644 "$staged" "$conf"; rm -f "$staged"
 fi

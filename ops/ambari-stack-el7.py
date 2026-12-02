@@ -2,6 +2,7 @@
 """Install the pinned BIGTOP EL7 service package lists before first Ambari startup."""
 import copy
 import os
+import shutil
 from pathlib import Path
 import sys
 from xml.etree import ElementTree as ET
@@ -21,8 +22,13 @@ PACKAGES = {
 }
 
 
-def changes(root):
-    for service in ('HDFS', 'YARN', 'HIVE', 'ZOOKEEPER'):
+def changes(root, extended=False):
+    packages = dict(PACKAGES)
+    if extended:
+        packages['HBASE'] = ['hbase_@', 'hbase_@-master', 'hbase_@-regionserver', 'phoenix', 'ranger_@-hbase-plugin']
+        for service, plugin in [('HDFS','hdfs'), ('YARN','yarn'), ('HIVE','hive')]:
+            packages[service] = packages[service] + ['ranger_@-' + plugin + '-plugin']
+    for service in ('HDFS', 'YARN', 'HIVE', 'ZOOKEEPER') + (('HBASE',) if extended else ()):
         name = Path('services') / service / 'metainfo.xml'
         src = root / '3.2.0' / name
         dest = root / '3.3.0' / name
@@ -33,7 +39,7 @@ def changes(root):
         rendered = original.decode('utf-8')
         for child in ET.fromstring(original).findall('./services/service'):
             svc = child.findtext('name')
-            if svc not in PACKAGES or child.find('osSpecifics') is not None:
+            if svc not in packages or child.find('osSpecifics') is not None:
                 raise ValueError('Unexpected source service metadata: ' + svc)
             inherited = parent.find("./services/service[name='{}']/osSpecifics".format(svc))
             specs = copy.deepcopy(inherited)
@@ -52,7 +58,7 @@ def changes(root):
             entry = ET.SubElement(specs, 'osSpecific')
             ET.SubElement(entry, 'osFamily').text = 'redhat7'
             packages = ET.SubElement(entry, 'packages')
-            for rpm in PACKAGES[svc]:
+            for rpm in packages[svc]:
                 ET.SubElement(ET.SubElement(packages, 'package'), 'name').text = rpm.replace('@', '${stack_version}')
             start = rendered.index('<name>' + svc + '</name>')
             end = rendered.index('</service>', start)
@@ -64,7 +70,36 @@ def changes(root):
 
 
 def apply(root):
-    updates = list(changes(root))
+    kit = Path(__file__).resolve().parents[1]
+    extended = (kit / 'manifests/security-rpms.sha256').is_file()
+    updates = list(changes(root, extended))
+    if extended:
+        src = kit / 'ops/phoenix-service'
+        dest = root / '3.3.0/services/PHOENIX'
+        if not dest.exists():
+            shutil.copytree(str(src), str(dest))
+        for path in src.rglob('*'):
+            if path.is_file() and (dest / path.relative_to(src)).read_bytes() != path.read_bytes():
+                raise ValueError('Conflicting Phoenix service definition: ' + str(dest))
+        path = root / '3.2.0/services/HBASE/package/scripts/hbase.py'
+        backup = path.with_name('hbase.py.original-el7')
+        old = backup.read_bytes() if backup.exists() else path.read_bytes()
+        marker = b'  # ensure that matching LZO libraries are installed for HBase'
+        if old.count(marker) != 1:
+            raise ValueError('Unexpected HBase configure script')
+        link = b"""  phoenix = '/usr/lib/phoenix/phoenix-server.jar'
+  dest = '/usr/bigtop/3.3.0/usr/lib/hbase/lib/phoenix-server.jar'
+  if not os.path.isfile(phoenix):
+    raise RuntimeError('Phoenix server JAR missing')
+  if not os.path.lexists(dest):
+    os.symlink(phoenix, dest)
+  elif os.path.realpath(dest) != os.path.realpath(phoenix):
+    raise RuntimeError('Existing Phoenix server JAR differs')
+"""
+        new = old.replace(marker, link + marker)
+        if path.read_bytes() not in (old, new):
+            raise ValueError('Existing HBase site changes')
+        updates.append((path, old, new, backup))
     # 3.3 inherits this script. An installed-only ATS role has no daemon to create its HDFS directories.
     path = root / '3.2.0/services/YARN/package/scripts/resourcemanager.py'
     backup = path.with_name('resourcemanager.py.original-el7')
