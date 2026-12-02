@@ -15,4 +15,8 @@
 | Review / Install, Start and Test | 核对服务与节点，提交安装。保留任务结果，等到安装并启动成功再点 **Next**。[Review 截图](web-field-08-review.png) |
 | Summary | 本次页面显示 **All services started**、**All tests passed**。确认成功主机数与清单一致，点 **Complete**。[最终结果](web-field-10-summary.png) |
 
-**扩展组件的验证范围**：这次截图没有操作 Phoenix、Ranger 或 Enable Kerberos。它们的页面步骤需以各自实测记录为准。首次安装结束后需要配置 HDFS/YARN 高可用的现场，另见[验收单](SITE-ACCEPTANCE.zh-CN.md)。
+## Kerberos 页面实测进度
+
+三节点测试中，左侧 **Cluster Admin → Kerberos** 显示 Kerberos 已禁用。点击 **Enable Kerberos** 后出现警告：启用或停用会删除 YARN 的本地目录和日志目录，并格式化 ResourceManager 状态。生产有运行中的作业时应先取消，安排维护窗口、排空作业并确认恢复方案。[实际警告截图](web-kerberos-yarn-warning.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/46919451421)
+
+Phoenix、Ranger 的完整页面安装及安全集群业务检查须以独立验收记录为准。HDFS/YARN 高可用另见[上线验收](SITE-ACCEPTANCE.zh-CN.md)。

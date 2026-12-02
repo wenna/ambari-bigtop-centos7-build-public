@@ -8,6 +8,13 @@ def enable(page, base, site, shot):
     page.goto(base + "/#/main/admin/kerberos")
     page.locator(".admin-enable-security-btn").click(timeout=90000)
     first = page.locator("#kerberos-wizard-step1")
+    warning = page.locator(".modal:visible").filter(has_text="ResourceManager state will be formatted")
+    warning.or_(first).first.wait_for(timeout=90000)
+    if warning.is_visible():
+        # Disposable isolated CI cluster, before submission of any user workloads.
+        expect(warning).to_contain_text("YARN log and local dir will be deleted")
+        shot("k00-yarn-warning")
+        warning.get_by_role("button", name=re.compile("Proceed Anyway", re.I)).click()
     first.wait_for(timeout=90000)
     first.get_by_text(re.compile("Existing MIT KDC", re.I)).first.click()
     checks = first.locator(".kerberos-step1-prerequiste-checkboxes")
