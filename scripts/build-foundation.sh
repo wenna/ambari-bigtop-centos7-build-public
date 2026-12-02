@@ -30,6 +30,7 @@ if [[ $build_extra == ranger ]]; then
   # The Kylin-specific Calcite fork is unavailable. Omit only the Kylin RPM and its reactor modules.
   spec=upstream/bigtop/bigtop-packages/src/rpm/ranger/SPECS/ranger.spec
   sed -i '/^%package kylin-plugin$/,/^%package /{ /^%package /{ /^%package kylin-plugin$/d; b; }; d; }; /^%files kylin-plugin$/,/^%files /{ /^%files /{ /^%files kylin-plugin$/d; b; }; d; }; s/ solr-plugin kylin-plugin / solr-plugin /' "$spec"
+  sed -i 's/^mvn clean compile package install /mvn clean install /' upstream/bigtop/bigtop-packages/src/common/ranger/do-component-build
   sed -i '/^mvn clean/i sed -i "/<module>plugin-kylin</d; /<module>ranger-kylin-plugin-shim</d" pom.xml' upstream/bigtop/bigtop-packages/src/common/ranger/do-component-build
 fi
 sha256sum "$selector_patch" > artifacts/patch-SHA256SUMS

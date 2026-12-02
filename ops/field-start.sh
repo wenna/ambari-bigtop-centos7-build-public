@@ -79,7 +79,7 @@ chmod -R go-w,a+rX "$dest"
 mv -T "$dest" "$KIT_ROOT"
 INSTALL
     } | ssh "${opts[@]}" "$remote" 'sudo -n /bin/bash -s'
-    ssh -n "${opts[@]}" "$remote" "rm -rf -- $stage"
+    ssh -n "${opts[@]}" "$remote" "chmod -R u+rwX -- $stage && rm -rf -- $stage"
   fi
   {
     echo 'set -eu; umask 077'
