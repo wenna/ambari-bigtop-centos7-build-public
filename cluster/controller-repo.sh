@@ -18,7 +18,7 @@ yum -y --setopt=reposdir=/tmp/repos install yum-plugin-downloadonly createrepo
 mkdir -p /tmp/controller/etc/yum.repos.d
 cp /tmp/repos/*.repo /tmp/controller/etc/yum.repos.d/
 rpm --root /tmp/controller --initdb
-for key in /out/keys/*; do cp "$key" /tmp/controller/field-key; rpm --root /tmp/controller --import /field-key; done
+rpm --root /tmp/controller --import /out/keys/*
 yum -y --installroot=/tmp/controller --releasever=7 --disablerepo="*" --enablerepo=c7-os,c7-updates,c7-extras,epel7,docker-ce --downloadonly --downloaddir=/out/Packages install nginx docker-ce-26.1.4 docker-ce-cli-26.1.4 containerd.io chrony openssl python3 openssh-clients policycoreutils-python krb5-server krb5-workstation
 for rpm in /out/Packages/*.rpm; do rpmkeys -Kv "$rpm" | grep -Ei 'RSA/.*Signature.*: OK$' >/dev/null; done
 createrepo -q /out

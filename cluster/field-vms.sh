@@ -84,19 +84,19 @@ printf '192.168.199.11 %s\n' "$(cat "$s/host-keys/bd001.pub")" > "$s/known_hosts
 controller=siteadmin@192.168.199.11
 peer_site=/home/siteadmin/ambari-site
 ssh "${opts[@]}" "$controller" "mkdir -p -m 700 $peer_site/host-keys /home/siteadmin/.ssh"
-scp "${opts[@]}" "$s/admin" "$s/admin.pub" "$controller:/home/siteadmin/.ssh/"
+scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$s/admin" "$s/admin.pub" "$controller:/home/siteadmin/.ssh/"
 ssh "${opts[@]}" "$controller" 'mv ~/.ssh/admin ~/.ssh/site-bootstrap && mv ~/.ssh/admin.pub ~/.ssh/site-bootstrap.pub'
 for i in 1 2 3; do
-  scp "${opts[@]}" "$s/host-keys/bd00$i.pub" "$controller:$peer_site/host-keys/bd00$i.field.test.pub"
+  scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$s/host-keys/bd00$i.pub" "$controller:$peer_site/host-keys/bd00$i.field.test.pub"
 done
 cp ops/examples/web-first/management.env "$s/management.env"
 sed -i 's/192.0.2.11$/192.168.199.11/;s|192.0.2.0/24|192.168.199.0/24|;s/192.0.2.1$/192.168.199.1/;s/bd001.prod.example.internal/bd001.field.test/' "$s/management.env"
 printf 'fqdn,address\n' > "$s/nodes.csv"
 for i in 1 2 3; do echo "bd00$i.field.test,192.168.199.1$i" >> "$s/nodes.csv"; done
-scp "${opts[@]}" "$s"/{management.env,nodes.csv,kit-manifest.sha256} "$controller:$peer_site/"
+scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$s"/{management.env,nodes.csv,kit-manifest.sha256} "$controller:$peer_site/"
 ssh "${opts[@]}" "$controller" "cd /srv/bigtop-kit && bash ops/install-management.sh $peer_site install && bash ops/install-management.sh $peer_site kdc"
 mkdir -p "$s/private"
-scp "${opts[@]}" "$controller:$peer_site/private/hive.password" "$s/private/"
+scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"
 cd "$workspace"
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
 if ! /tmp/field-browser/bin/python cluster/web-lab/browser.py; then
