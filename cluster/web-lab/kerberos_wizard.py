@@ -17,6 +17,7 @@ def enable(page, base, site, shot):
     page.locator("#submit-kerberos-step1").click()
     scope = page.locator("#kerberos-wizard-step2")
     scope.wait_for(timeout=120000)
+    scope.locator("input:visible").first.wait_for(timeout=90000)
     password = (Path(site) / "private/kdc-admin.password").read_text().strip()
     values = {"realm": "PROD.EXAMPLE.INTERNAL", "kdc_hosts": "yum.prod.example.internal",
               "admin_server_host": "yum.prod.example.internal", "admin_principal": "ambari/admin@PROD.EXAMPLE.INTERNAL"}

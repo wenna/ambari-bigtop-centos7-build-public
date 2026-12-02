@@ -7,6 +7,8 @@ from playwright.sync_api import expect
 
 
 SERVICES = {"HDFS", "YARN", "MAPREDUCE2", "TEZ", "HIVE", "SPARK", "ZOOKEEPER"}
+if os.environ.get("FIELD_PROFILE") == "extended":
+    SERVICES.update({"HBASE", "PHOENIX", "RANGER"})
 JDBC = os.environ.get("HIVE_TEST_JDBC", "jdbc:postgresql://pg.lab.test:5432/hive?sslmode=verify-full&sslrootcert=/etc/pki/bigtop/ca.crt")
 NEXT = '.wizard-footer [data-qa="wizard-next"]'
 

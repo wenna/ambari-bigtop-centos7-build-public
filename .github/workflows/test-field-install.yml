@@ -2,6 +2,11 @@ name: Install the release using the field manual on three systemd VMs
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: Browser acceptance profile
+        type: choice
+        options: [kerberos, extended]
+        default: kerberos
       release:
         description: Native kit draft tag
         required: true
@@ -30,6 +35,8 @@ jobs:
           (cd kit && sha256sum -c ../kit-manifest.sha256 && sha256sum --quiet -c SHA256SUMS)
           rm ambari-native-el7.tar.part-*
       - name: Install through the documented non-root entry points
+        env:
+          FIELD_PROFILE: ${{ inputs.profile }}
         run: |
           python3 -m venv /tmp/field-browser
           /tmp/field-browser/bin/pip install playwright==1.51.0
