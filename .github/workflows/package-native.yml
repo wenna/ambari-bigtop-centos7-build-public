@@ -37,13 +37,14 @@ jobs:
           tar xf el7-runtime.tar && rm el7-runtime.tar
           sha256sum --quiet -c manifests/runtime-SHA256SUMS
           bash cluster/native-runtime.sh
+          bash cluster/controller-repo.sh
           mkdir -p kit/cluster delivery
-          mv yum-staging runtime-repo runtimes kit/
+          mv yum-staging runtime-repo controller-repo runtimes kit/
           cp -a manifests ops production kit/
           cp cluster/provision-node.sh kit/cluster/
           cp docs/runtime-baseline.md kit/DEPENDENCIES.zh-CN.md
           sed -E 's@\]\((examples/|[A-Z-]+\.zh-CN\.md)@](ops/\1@g' ops/QUICKSTART.zh-CN.md > kit/INSTALL.zh-CN.md
-          zip -qr field-examples-10.zip ops/examples/10-nodes ops/*.zh-CN.md ops/README.md ops/web-*.png
+          zip -qr field-examples-10.zip ops/examples/10-nodes ops/examples/web-first ops/*.zh-CN.md ops/README.md ops/web-*.png
           git archive "$GITHUB_SHA" -o kit/build-source.tar.gz
           (cd kit && sha256sum --quiet -c manifests/runtime-SHA256SUMS && find . -type f ! -path ./SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           (cd kit && sha256sum SHA256SUMS) > kit-manifest.sha256

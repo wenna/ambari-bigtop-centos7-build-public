@@ -1,0 +1,4 @@
+fqdn,address
+bd001.prod.example.internal,192.0.2.11
+bd002.prod.example.internal,192.0.2.12
+bd003.prod.example.internal,192.0.2.13

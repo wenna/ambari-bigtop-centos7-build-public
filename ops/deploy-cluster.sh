@@ -129,6 +129,8 @@ if [[ $stage == time-packages ]]; then
 fi
 read -r -a sources <<< "${NTP_SOURCES:?provide approved NTP addresses or names, separated by spaces}"
 for host in "${hosts[@]}"; do
+    read -r -a sources <<< "$NTP_SOURCES"
+    if [[ $host == "${RELAY_FQDN:-}" ]]; then sources=("$UPSTREAM_NTP"); fi
     mounts=${REQUIRED_MOUNTS:-/}
     roles=" ${host_roles[$host]} "
     if [[ $roles == *" datanode "* || $roles == *" nodemanager "* ]]; then

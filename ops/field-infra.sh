@@ -2,16 +2,24 @@
 set -euo pipefail
 umask 077
 . /etc/os-release
-[[ $ID == ubuntu && $VERSION_ID == 24.04 && $(uname -m) == x86_64 ]]
+[[ $(uname -m) == x86_64 ]]
 ip -o -4 addr show | awk -v ip="$INFRA_IP" '{split($4,a,"/"); if(a[1]==ip) ok=1} END{exit !ok}'
 exec 9>/run/lock/bigtop-foundation
 flock -n 9
-export DEBIAN_FRONTEND=noninteractive
-packages=(nginx chrony)
-command -v docker >/dev/null || packages+=(docker.io)
-apt-get -q update
-apt-get -qy install "${packages[@]}"
-systemctl start docker
+if [[ $ID == centos ]]; then
+  grep -Fxq 'CentOS Linux release 7.9.2009 (Core)' /etc/centos-release
+  unit=chronyd
+elif [[ $ID == ubuntu && $VERSION_ID == 24.04 ]]; then
+  export DEBIAN_FRONTEND=noninteractive
+  packages=(nginx chrony)
+  command -v docker >/dev/null || packages+=(docker.io)
+  apt-get -q update
+  apt-get -qy install "${packages[@]}"
+  unit=chrony
+else
+  echo "Unsupported control host" >&2; exit 1
+fi
+systemctl enable --now docker
 root=/srv/bigtop-foundation
 install -d -m 0755 "$root"
 identity=$(printf '%s\n' "$INFRA_IP" "$CLUSTER_CIDR" "$PG_HOST" "$PG_PORT" "$PG_USER" "$PG_DATABASE" "$huser" "$hdb" "$webhost" "$webport" "$app" "$runtime" "$TIME_NAME" | sha256sum)
@@ -42,15 +50,26 @@ dns_record() {
   if [[ -z $found ]]; then printf '%s %s\n' "$ip" "$name" >> /etc/hosts
   elif [[ $found != "$ip" ]]; then echo "Conflicting DNS: $name $found" >&2; return 1; fi
 }
-for name in "$PG_HOST" "$webhost" "$TIME_NAME"; do dns_record "$INFRA_IP" "$name"; done
 while read -r slot host ip server; do dns_record "$ip" "$host"; done < "$nodes"
-printf 'allow %s\n' "$CLUSTER_CIDR" > /etc/chrony/conf.d/bigtop-field.conf
-if [[ -n $UPSTREAM_NTP ]]; then
-  [[ $UPSTREAM_NTP =~ ^[A-Za-z0-9][A-Za-z0-9.:-]+$ ]]
-  printf 'server %s iburst prefer\n' "$UPSTREAM_NTP" >> /etc/chrony/conf.d/bigtop-field.conf
+for name in "$PG_HOST" "$webhost" "$TIME_NAME"; do dns_record "$INFRA_IP" "$name"; done
+if [[ $ID == centos ]]; then
+  [[ $UPSTREAM_NTP =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+  if getent ahostsv4 "$UPSTREAM_NTP" | awk -v ip="$INFRA_IP" '$1==ip{f=1} END{exit !f}'; then echo '上游时钟不能指向控制机自身'; exit 1; fi
+  staged=$(mktemp)
+  /usr/bin/python "$kit/ops/prepare-config.py" chrony /etc/chrony.conf "$staged" "$UPSTREAM_NTP"
+  grep -Fxq "allow $CLUSTER_CIDR" "$staged" || printf 'allow %s\n' "$CLUSTER_CIDR" >> "$staged"
+  [[ -f $root/chrony.original ]] || cp -p /etc/chrony.conf "$root/chrony.original"
+  cat "$staged" > /etc/chrony.conf
+  rm -f "$staged"
+else
+  printf 'allow %s\n' "$CLUSTER_CIDR" > /etc/chrony/conf.d/bigtop-field.conf
+  if [[ -n $UPSTREAM_NTP ]]; then
+    [[ $UPSTREAM_NTP =~ ^[A-Za-z0-9][A-Za-z0-9.:-]+$ ]]
+    printf 'server %s iburst prefer\n' "$UPSTREAM_NTP" >> /etc/chrony/conf.d/bigtop-field.conf
+  fi
 fi
-systemctl enable chrony
-systemctl restart chrony
+systemctl enable "$unit"
+systemctl restart "$unit"
 chronyc waitsync 30 0.5 0 2 || { chronyc sources -v; echo "Configure a reachable upstream NTP source on the control host"; exit 1; }
 chronyc sources -v
 docker load -i "$kit/runtimes/postgres15-image.tar.gz"
@@ -103,6 +122,12 @@ server {
   location / { return 404; }
 }
 EOF
+if [[ $ID == centos ]] && selinuxenabled; then
+  for rule in "$root/repo(/.*)?" "$root/db-private/tls\.(crt|key)"; do
+    semanage fcontext -l -C | grep -Fq "$rule " || semanage fcontext -a -t httpd_sys_content_t "$rule"
+  done
+  restorecon -R "$root/repo" "$root/db-private/tls.crt" "$root/db-private/tls.key"
+fi
 nginx -t
 systemctl enable --now nginx
 systemctl reload nginx

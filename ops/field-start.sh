@@ -50,7 +50,7 @@ if [[ $mode == infra ]]; then
   done
   if [[ ! -e $private/tls.crt && ! -e $private/tls.key ]]; then
     openssl req -x509 -newkey rsa:3072 -nodes -days 365 -subj "/CN=$PG_HOST" \
-      -addext "subjectAltName=DNS:$PG_HOST,DNS:$webhost" -keyout "$private/tls.key" -out "$private/tls.crt"
+      -config <(printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nbasicConstraints=critical,CA:TRUE\nsubjectAltName=DNS:%s,DNS:%s\n' "$PG_HOST" "$webhost") -keyout "$private/tls.key" -out "$private/tls.crt"
   fi
   UPSTREAM_NTP=${UPSTREAM_NTP:-}
   { declare -p INFRA_IP CLUSTER_CIDR PG_HOST PG_PORT PG_USER PG_DATABASE TIME_NAME UPSTREAM_NTP MANIFEST_SHA256 kit nodes private webhost webport app runtime huser hdb
@@ -108,6 +108,14 @@ put "$cert" "$PG_CA" 0644
 put "$cert" "$hca" 0644
 put "$cert" /etc/pki/ca-trust/source/anchors/bigtop-field.crt 0644
 update-ca-trust extract
+if [[ -d $KIT_ROOT/controller-repo ]]; then
+  rpm --import "$KIT_ROOT"/controller-repo/keys/RPM-GPG-KEY-CentOS-7
+  conf=/etc/yum.repos.d/bigtop-kerberos.repo
+  staged=$(mktemp)
+  printf '[bigtop-kerberos]\nname=Signed EL7 MIT Kerberos clients\nbaseurl=file://%s/controller-repo/\ngpgcheck=1\nenabled=1\nincludepkgs=krb5-*,libkadm5,libverto*,libss,libcom_err,keyutils-libs*,libselinux*\n' "$KIT_ROOT" > "$staged"
+  [[ ! -e $conf ]] || cmp "$conf" "$staged"
+  install -m 0644 "$staged" "$conf"; rm -f "$staged"
+fi
 # Retired mirrorlists can make yum fail before it consults the two verified repos.
 # Preserve edited enterprise configurations and all originals.
 for conf in /etc/yum.repos.d/CentOS-*.repo; do

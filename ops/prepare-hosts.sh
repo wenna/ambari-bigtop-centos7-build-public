@@ -42,6 +42,8 @@ PY
     for mode in inspect apply; do
         for host in "${hosts[@]}"; do
             ip=${addresses[$host]}
+            read -r -a ntp <<< "$NTP_SOURCES"
+            if [[ $host == "${RELAY_FQDN:-}" ]]; then ntp=("$UPSTREAM_NTP"); fi
             remote "$ip" bash -s -- "$KIT_ROOT" "$MANIFEST_SHA256" "$mode" "$host" "$ip" \
                 "${SET_HOSTNAME:-0}" "${MANAGE_ETC_HOSTS:-0}" "$MAX_CLOCK_OFFSET_SECONDS" \
                 "${#ntp[@]}" "${ntp[@]}" "${records[@]}" <<'BOOTSTRAP'

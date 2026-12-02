@@ -19,12 +19,17 @@ with tempfile.TemporaryDirectory() as tmp:
     peers = (root / "guard-addresses").read_text().splitlines()
 net = ipaddress.IPv4Network(env["CLUSTER_CIDR"])
 infra = ipaddress.IPv4Address(env["INFRA_IP"])
-site = json.loads(Path(env["DATA_SITE"]).read_text())
-web = json.loads((s / "web-install.json").read_text())
+if env.get("REPO_HOST"):
+    base = "https://" + env["REPO_HOST"]
+    web = dict(application_repo=base + "/bigtop/3.3.0/el7/x86_64/", runtime_repo=base + "/runtime/el7/x86_64/", hive_database="hive")
+    site = dict(pg_user="hive_catalog", pg_url="jdbc:postgresql://{}:{}/hive?sslmode=verify-full&sslrootcert=/etc/pki/hive/pg-ca.crt".format(env["PG_HOST"], env["PG_PORT"]))
+else:
+    site = json.loads(Path(env["DATA_SITE"]).read_text())
+    web = json.loads((s / "web-install.json").read_text())
 app, runtime = [urlsplit(web[k]) for k in ("application_repo", "runtime_repo")]
-jdbc = urlsplit(site["pg_url"].removeprefix("jdbc:"))
+jdbc = urlsplit(site["pg_url"][5:])
 ca = parse_qs(jdbc.query).get("sslrootcert", [""])[0]
-if not (infra in net and all(ipaddress.IPv4Address(ip) in net and ip != str(infra) for ip in peers)):
+if not (infra in net and all(ipaddress.IPv4Address(ip) in net for ip in peers)):
     sys.exit("Check INFRA_IP, CLUSTER_CIDR and node addresses")
 if not (app.scheme == runtime.scheme == "https" and app.netloc == runtime.netloc and
         app.username is None and app.path != runtime.path and all(re.fullmatch(r"/(?:[a-zA-Z0-9._-]+/)+", u.path)
