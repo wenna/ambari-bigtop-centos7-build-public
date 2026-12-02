@@ -44,7 +44,18 @@ jobs:
           test "${#files[@]}" -ge 1
           test -z "$(for p in "${files[@]}"; do basename "$p"; done | sort | uniq -d)"
           for p in "${files[@]}"; do (cd "$(dirname "$p")" && sha256sum "$(basename "$p")"); done > artifacts/SHA256SUMS
-          gh release create "c7-${BUILD_EXTRA}-$GITHUB_RUN_ID" --draft --prerelease --target "$GITHUB_SHA" --title "$BUILD_EXTRA / Bigtop 3.3.0 EL7" --notes "Build output. Service integration pending." "${files[@]}" artifacts/SHA256SUMS artifacts/rpm-metadata.txt
+          mkdir -p artifacts/packages
+          cp "${files[@]}" artifacts/SHA256SUMS artifacts/packages/
+          if [[ $BUILD_EXTRA != phoenix && $BUILD_EXTRA != ranger ]]; then
+            gh release create "c7-${BUILD_EXTRA}-$GITHUB_RUN_ID" --draft --prerelease --target "$GITHUB_SHA" --title "$BUILD_EXTRA / Bigtop 3.3.0 EL7" --notes "Build output. Service integration pending." "${files[@]}" artifacts/SHA256SUMS artifacts/rpm-metadata.txt
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ inputs.component == 'phoenix' || inputs.component == 'ranger' }}
+        with:
+          name: el7-rpms-${{ inputs.component }}
+          path: artifacts/packages/
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:

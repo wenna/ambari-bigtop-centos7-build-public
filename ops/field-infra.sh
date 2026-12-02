@@ -47,6 +47,15 @@ fi
 dns_record() {
   local ip=$1 name=$2 found
   found=$(getent ahostsv4 "$name" | awk '{print $1}' | sort -u) || true
+  if [[ $ip == "$INFRA_IP" && $name == "$(hostname)" && $found != "$ip" ]]; then
+    # nss-myhostname synthesizes all interface addresses, including docker0, on a fresh host.
+    local configured
+    configured=$(getent -s files ahostsv4 "$name" | awk '{print $1}' | sort -u) || true
+    [[ -z $configured ]] || { echo "Conflicting hosts entry: $name" >&2; return 1; }
+    configured=$(getent -s dns ahostsv4 "$name" | awk '{print $1}' | sort -u) || true
+    [[ -z $configured || $configured == "$ip" ]] || { echo "Conflicting DNS: $name" >&2; return 1; }
+    found=
+  fi
   if [[ -z $found ]]; then printf '%s %s\n' "$ip" "$name" >> /etc/hosts
   elif [[ $found != "$ip" ]]; then echo "Conflicting DNS: $name $found" >&2; return 1; fi
 }
