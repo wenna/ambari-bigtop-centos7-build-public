@@ -3,7 +3,7 @@
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for item in phoenix:46909812991 ranger:46909840475; do
+for item in phoenix:46909812991 ranger:46915024089; do
   component=${item%:*}
   id=${item#*:}
   dir=$tmp/$component

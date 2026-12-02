@@ -40,7 +40,7 @@ users:
       - $(cat admin.pub)
 runcmd:
   - mkswap /dev/vdb && swapon /dev/vdb
-  - test "$i" = 3 || { mkdir -p /srv/bigtop-kit && mount -o ro LABEL=BIGTOPKIT /srv/bigtop-kit; }
+  - mkdir -p /srv/bigtop-kit && mount -o ro LABEL=BIGTOPKIT /srv/bigtop-kit
   - sed -i '/^PermitRootLogin /d; 1iPermitRootLogin no' /etc/ssh/sshd_config
   - echo 'Defaults:siteadmin !requiretty' > /etc/sudoers.d/90-field-siteadmin
   - chmod 440 /etc/sudoers.d/90-field-siteadmin
