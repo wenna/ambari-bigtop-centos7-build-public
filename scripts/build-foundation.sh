@@ -26,6 +26,12 @@ if [[ "$build_extra" == tez ]]; then
     git -C upstream/bigtop apply "$tez_patch"
   fi
 fi
+if [[ $build_extra == ranger ]]; then
+  # The Kylin-specific Calcite fork is unavailable. Omit only the Kylin RPM and its reactor modules.
+  spec=upstream/bigtop/bigtop-packages/src/rpm/ranger/SPECS/ranger.spec
+  sed -i '/^%package kylin-plugin$/,/^%package /{ /^%package /{ /^%package kylin-plugin$/d; b; }; d; }; /^%files kylin-plugin$/,/^%files /{ /^%files /{ /^%files kylin-plugin$/d; b; }; d; }; s/ solr-plugin kylin-plugin / solr-plugin /' "$spec"
+  sed -i '/^mvn clean/i sed -i "/<module>plugin-kylin</d; /<module>ranger-kylin-plugin-shim</d" pom.xml' upstream/bigtop/bigtop-packages/src/common/ranger/do-component-build
+fi
 sha256sum "$selector_patch" > artifacts/patch-SHA256SUMS
 git -C upstream/bigtop diff > artifacts/applied.patch
 mkdir -p .build-cache/m2
@@ -72,6 +78,9 @@ if [[ $build_extra == hbase || $build_extra == phoenix || $build_extra == ranger
               -v "$identity_dir/passwd:/etc/passwd:ro" -v "$identity_dir/group:/etc/group:ro"
               -v "$PWD/.build-cache/hbase-home:/build-home" -e HOME=/build-home
               -e JAVA_TOOL_OPTIONS=-Duser.home=/build-home -e GRADLE_USER_HOME=/build-home/.gradle)
+  if [[ $build_extra == phoenix || $build_extra == ranger ]]; then
+    printf '%s\n' '<settings><mirrors><mirror><id>central-google</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2</url></mirror></mirrors></settings>' > .build-cache/hbase-home/.m2/settings.xml
+  fi
   maven_cache=/build-home/.m2/repository
 fi
 docker run --rm --platform linux/amd64 --memory 5g --cpus 2 -e BUILD_EXTRA="$build_extra" \
