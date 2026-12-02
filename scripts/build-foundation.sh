@@ -3,7 +3,7 @@ set -euo pipefail
 build_extra="${BUILD_EXTRA:-foundation}"
 case "$build_extra" in
   foundation) build_extra='' ;;
-  zookeeper|hadoop|tez|hive|spark|hbase) ;;
+  zookeeper|hadoop|tez|hive|spark|hbase|phoenix|ranger) ;;
   *) printf 'Unsupported component\n' >&2; exit 64 ;;
 esac
 mkdir -p artifacts
@@ -54,7 +54,7 @@ fi
 printf 'Stage: build Bigtop 3.3.0 foundation packages\n'
 build_user=()
 maven_cache=/root/.m2/repository
-if [[ $build_extra == hbase ]]; then
+if [[ $build_extra == hbase || $build_extra == phoenix || $build_extra == ranger ]]; then
   (( EUID != 0 )) || { echo "Launch the HBase build as an unprivileged user" >&2; exit 64; }
   mkdir -p .build-cache/hbase-home/.m2
   identity_dir="$PWD/.build-cache/hbase-identity"

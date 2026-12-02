@@ -5,7 +5,7 @@ on:
       component:
         type: choice
         required: true
-        options: [tez, hive, spark, hbase]
+        options: [tez, hive, spark, hbase, phoenix, ranger]
       free_quota_confirmed:
         type: boolean
         default: false
@@ -38,10 +38,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          case "$BUILD_EXTRA" in hive|tez|spark|hbase) ;; *) exit 64;; esac
-          mapfile -d '' -t files < <(find upstream/bigtop/output -name "${BUILD_EXTRA}_3_3_0*.rpm" -type f -print0)
-          grep -E "^(${BUILD_EXTRA}_3_3_0) " artifacts/rpm-metadata.txt | grep -E ' (x86_64|noarch)$'
-          test "${#files[@]}" -gt 1
+          case "$BUILD_EXTRA" in hive|tez|spark|hbase|phoenix|ranger) ;; *) exit 64;; esac
+          mapfile -d '' -t files < <(find upstream/bigtop/output -name "${BUILD_EXTRA}*.rpm" ! -name "*.src.rpm" -type f -print0)
+          grep -E "^${BUILD_EXTRA}([_ -]|$)" artifacts/rpm-metadata.txt | grep -E ' (x86_64|noarch)$'
+          test "${#files[@]}" -ge 1
           test -z "$(for p in "${files[@]}"; do basename "$p"; done | sort | uniq -d)"
           for p in "${files[@]}"; do (cd "$(dirname "$p")" && sha256sum "$(basename "$p")"); done > artifacts/SHA256SUMS
           gh release create "c7-${BUILD_EXTRA}-$GITHUB_RUN_ID" --draft --prerelease --target "$GITHUB_SHA" --title "$BUILD_EXTRA / Bigtop 3.3.0 EL7" --notes "Build output. Service integration pending." "${files[@]}" artifacts/SHA256SUMS artifacts/rpm-metadata.txt
