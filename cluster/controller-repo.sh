@@ -14,8 +14,10 @@ for area in os updates extras; do
 done > /tmp/repos/sources.repo
 printf '[epel7]\nname=EPEL7\nbaseurl=https://archives.fedoraproject.org/pub/archive/epel/7/$basearch/\ngpgcheck=1\n[docker-ce]\nname=Docker CE\nbaseurl=https://download.docker.com/linux/centos/7/$basearch/stable\ngpgcheck=1\n' >> /tmp/repos/sources.repo
 rpm --import /out/keys/*
-yum -y --setopt=reposdir=/tmp/repos install yum-utils createrepo
-yumdownloader --setopt=reposdir=/tmp/repos --resolve --alldeps --destdir=/out/Packages nginx docker-ce-26.1.4 docker-ce-cli-26.1.4 containerd.io chrony openssl python3 openssh-clients policycoreutils-python krb5-server krb5-workstation
+yum -y --setopt=reposdir=/tmp/repos install yum-plugin-downloadonly createrepo
+mkdir -p /tmp/controller/etc/yum.repos.d
+cp /tmp/repos/*.repo /tmp/controller/etc/yum.repos.d/
+yum -y --installroot=/tmp/controller --releasever=7 --disablerepo="*" --enablerepo=c7-os,c7-updates,c7-extras,epel7,docker-ce --downloadonly --downloaddir=/out/Packages install nginx docker-ce-26.1.4 docker-ce-cli-26.1.4 containerd.io chrony openssl python3 openssh-clients policycoreutils-python krb5-server krb5-workstation
 for rpm in /out/Packages/*.rpm; do rpmkeys -Kv "$rpm" | grep -Ei 'RSA/.*Signature.*: OK$' >/dev/null; done
 createrepo -q /out
 BUILD
