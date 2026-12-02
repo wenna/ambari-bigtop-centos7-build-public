@@ -76,41 +76,27 @@ sed -i 's|192.0.2.5$|192.168.199.1|;s|192.0.2.0/24|192.168.199.0/24|' "$s/founda
 jq '.nm_memory_mb=1024 | .nm_vcores=1 | .task_memory_mb=512 | .datanode_dirs=["/data/hdfs/data"] | .nm_local_dirs=["/data/yarn/local"]' "$s/site.json" > "$s/site.small"
 mv "$s/site.small" "$s/site.json"
 python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.json" --web "$s/web-install.json" > "$s/wizard-values.txt"
-for stage in trust infra nodes; do bash ops/field-start.sh "$s" "$stage"; done
-bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" plan
-mkdir "$s/review"
-bash ops/deploy-cluster.sh "$s/site.env" ambari --export-actions "$s/review"
-bash ops/bootstrap-access.sh "$s/site.env" "$s/access.env" apply
-ssh "${opts[@]}" siteadmin@bd001.field.test 'sudo -n /bin/bash -s' <<'SAMPLE' > "$s/start-sample" 2>&1 &
-for step in {1..600}; do
-  pid=$(pgrep -f '^/opt/jdk17/bin/java .*org.apache.ambari.server.controller.AmbariServer' | head -1)
-  if [[ -n $pid ]]; then
-    sleep 30
-    cat /proc/sys/kernel/random/entropy_avail
-    /opt/jdk17/bin/jcmd "$pid" Thread.print | sed -n '/^"main"/,/^$/p'
-    break
-  fi
-  sleep 2
+# All operator commands run inside bd001, also the Ambari Server and a data node.
+sudo systemctl restart chrony
+printf 'allow 192.168.199.0/24\n' | sudo tee -a /etc/chrony/conf.d/ci-clock.conf >/dev/null
+sudo systemctl restart chrony
+printf '192.168.199.11 %s\n' "$(cat "$s/host-keys/bd001.pub")" > "$s/known_hosts"
+controller=siteadmin@192.168.199.11
+peer_site=/home/siteadmin/ambari-site
+ssh "${opts[@]}" "$controller" "mkdir -p -m 700 $peer_site/host-keys /home/siteadmin/.ssh"
+scp "${opts[@]}" "$s/admin" "$s/admin.pub" "$controller:/home/siteadmin/.ssh/"
+ssh "${opts[@]}" "$controller" 'mv ~/.ssh/admin ~/.ssh/site-bootstrap && mv ~/.ssh/admin.pub ~/.ssh/site-bootstrap.pub'
+for i in 1 2 3; do
+  scp "${opts[@]}" "$s/host-keys/bd00$i.pub" "$controller:$peer_site/host-keys/bd00$i.field.test.pub"
 done
-SAMPLE
-if ! bash ops/deploy-cluster.sh "$s/site.env" ambari; then
-  cat "$s/start-sample"
-  for host in bd001.field.test bd002.field.test bd003.field.test; do
-    ssh "${opts[@]}" "siteadmin@$host" 'sudo -n /bin/bash -s' <<'DIAGNOSTICS' || true
-hostname -f
-free -m
-ss -ltn
-systemctl --failed --no-pager
-ps -C java -o pid,stat,%cpu,rss
-for log in /var/log/ambari-server/ambari-server.{log,out} /var/log/ambari-server/ambari-server-check-database.log /var/log/ambari-agent/ambari-agent.log; do
-  test -f "$log" && tail -75 "$log" | grep -Eiv 'password|secret|token'
-done
-journalctl -k --no-pager | grep -Ei 'out of memory|killed process|avc:.*denied' | tail -15
-DIAGNOSTICS
-  done
-  exit 1
-fi
-
+cp ops/examples/web-first/management.env "$s/management.env"
+sed -i 's/192.0.2.11$/192.168.199.11/;s|192.0.2.0/24|192.168.199.0/24|;s/192.0.2.1$/192.168.199.1/;s/bd001.prod.example.internal/bd001.field.test/' "$s/management.env"
+printf 'fqdn,address\n' > "$s/nodes.csv"
+for i in 1 2 3; do echo "bd00$i.field.test,192.168.199.1$i" >> "$s/nodes.csv"; done
+scp "${opts[@]}" "$s"/{management.env,nodes.csv,kit-manifest.sha256} "$controller:$peer_site/"
+ssh "${opts[@]}" "$controller" "cd /srv/bigtop-kit && bash ops/install-management.sh $peer_site install && bash ops/install-management.sh $peer_site kdc"
+mkdir -p "$s/private"
+scp "${opts[@]}" "$controller:$peer_site/private/hive.password" "$s/private/"
 cd "$workspace"
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
 if ! /tmp/field-browser/bin/python cluster/web-lab/browser.py; then
