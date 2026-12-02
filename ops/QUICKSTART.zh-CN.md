@@ -38,7 +38,7 @@ bash ops/install-management.sh "$s" install
 
 ## 三、启用 Kerberos
 
-在管理面和基础服务正常后，于 CentOS 控制机执行 `bash ops/install-management.sh "$s" kdc`。这一步在本机新建 MIT KDC 和管理服务，脚本用实际票据验证连通性并打印所用 RPM 版本。备份 KDC 数据库、主密钥与 ACL。所有节点须能访问 KDC 的 TCP/UDP 88 和管理端 TCP 749，并保持时钟同步。
+在管理面和基础服务正常后，于 CentOS 控制机执行 `bash ops/install-management.sh "$s" kdc`。共节点实测使用 krb5-server、krb5-workstation 和 krb5-libs 1.15.1-55.el7_9.x86_64，成功取得本域票据。这一步在本机新建 MIT KDC 和管理服务，脚本用实际票据验证连通性并打印所用 RPM 版本。备份 KDC 数据库、主密钥与 ACL。所有节点须能访问 KDC 的 TCP/UDP 88 和管理端 TCP 749，并保持时钟同步。
 
 KDC 验票成功后，再在 Ambari 启用集群 Kerberos。现场参数为 MIT KDC、management.env 的 KRB_REALM、KDC 和管理地址 REPO_HOST，以及管理员 `ambari/admin@实际REALM`。管理员口令在 `$s/private/kdc-admin.password`。这部分页面验收尚待完成；单独取得票据只覆盖 KDC。
 

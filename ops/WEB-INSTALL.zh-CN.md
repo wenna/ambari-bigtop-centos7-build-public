@@ -1,6 +1,6 @@
 # 在 Ambari 页面安装 Hadoop 组件
 
-本页按[三台 CentOS 7.9 虚拟机的 Chromium 安装记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/46686260461)编写。点击截图可放大。开始前先按[管理面手册](QUICKSTART.zh-CN.md)装好 Ambari，确认清单内的 Agent 全部 HEALTHY。本次页面安装覆盖 HDFS、YARN、MapReduce2、ZooKeeper、Tez、Hive、Spark。
+本页按[三台 CentOS 7.9 共节点虚拟机的 Chromium 安装记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/46915218804)编写。点击截图可放大。开始前先按[管理面手册](QUICKSTART.zh-CN.md)装好 Ambari，确认清单内的 Agent 全部 HEALTHY。本次页面安装覆盖 HDFS、YARN、MapReduce2、ZooKeeper、Tez、Hive、Spark。
 
 | 按页面顺序 | 运维操作与成功标志 |
 |---|---|
