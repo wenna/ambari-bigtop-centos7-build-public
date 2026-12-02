@@ -19,7 +19,7 @@ for item in phoenix:46909812991 ranger:46915024089; do
   (cd "$dir"; sha256sum --quiet -c SHA256SUMS)
 done
 cp "$tmp"/phoenix/phoenix-5.1.3-1.el7.noarch.rpm yum-staging/
-for suffix in '' -admin -usersync -tagsync -hbase-plugin -hdfs-plugin -hive-plugin -yarn-plugin; do
+for suffix in -admin -usersync -tagsync -hbase-plugin -hdfs-plugin -hive-plugin -yarn-plugin; do
   cp "$tmp/ranger/ranger_3_3_0${suffix}-2.4.0-1.el7.x86_64.rpm" yum-staging/
 done
 (cd yum-staging; sha256sum phoenix-*.rpm ranger_3_3_0*.rpm) > manifests/security-rpms.sha256
