@@ -54,6 +54,9 @@ with sync_playwright() as engine:
         from services import services
         initial(page, base, hosts, repo, shot, cluster)
         services(page, hosts, password, shot)
+        if "FIELD_SITE" in os.environ:
+            from kerberos_wizard import enable
+            enable(page, base, settings, shot)
     except Exception:
         print("URL", page.url.split("?")[0], flush=True)
         text = page.locator("body").inner_text(timeout=6000)

@@ -1,0 +1,42 @@
+"""Exercise the existing MIT KDC flow and capture only observed milestones."""
+from pathlib import Path
+import re
+from playwright.sync_api import expect
+
+
+def enable(page, base, site, shot):
+    page.goto(base + "/#/main/admin/kerberos")
+    page.locator(".admin-enable-security-btn").click(timeout=90000)
+    first = page.locator("#kerberos-wizard-step1")
+    first.wait_for(timeout=90000)
+    first.get_by_text(re.compile("Existing MIT KDC", re.I)).first.click()
+    checks = first.locator(".kerberos-step1-prerequiste-checkboxes")
+    for label in checks.all():
+        label.click()
+    shot("k01-existing-mit")
+    page.locator("#submit-kerberos-step1").click()
+    scope = page.locator("#kerberos-wizard-step2")
+    scope.wait_for(timeout=120000)
+    password = (Path(site) / "private/kdc-admin.password").read_text().strip()
+    values = {"realm": "PROD.EXAMPLE.INTERNAL", "kdc_hosts": "yum.prod.example.internal",
+              "admin_server_host": "yum.prod.example.internal", "admin_principal": "ambari/admin@PROD.EXAMPLE.INTERNAL"}
+    for key, value in values.items():
+        field = scope.locator(f'[data-qa="{key}"]:visible').first
+        if field.count():
+            field.fill(value)
+            field.press("Tab")
+    try:
+        for field in scope.locator('input[type="password"]:visible').all():
+            field.fill(password)
+            field.press("Tab")
+    except Exception:
+        raise RuntimeError("Could not fill KDC credential") from None
+    shot("k02-configure")
+    for step in range(2, 9):
+        button = page.locator(f"#submit-kerberos-step{step}")
+        if step >= 6 and not button.count():
+            button = page.locator(".wizard-footer [data-qa=wizard-next]:visible").last
+        expect(button).to_be_enabled(timeout=360000)
+        button.click()
+        page.wait_for_timeout(1200)
+        shot(f"k{step:02d}-submitted")

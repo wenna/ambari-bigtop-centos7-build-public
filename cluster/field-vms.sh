@@ -97,6 +97,7 @@ scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsF
 ssh "${opts[@]}" "$controller" "cd /srv/bigtop-kit && bash ops/install-management.sh $peer_site install && bash ops/install-management.sh $peer_site kdc"
 mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"
+scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/kdc-admin.password" "$s/private/"
 cd "$workspace"
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
 if ! /tmp/field-browser/bin/python cluster/web-lab/browser.py; then
