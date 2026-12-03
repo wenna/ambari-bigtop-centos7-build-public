@@ -34,7 +34,7 @@
 | Assign Slaves and Clients | bd003 勾选 RegionServer 和 Ranger Tagsync；三台都勾选 Client，页面的客户端列表包含 Phoenix Client。[节点截图](web-extended-clients.png) |
 | Customize Services → Credentials | 除 Hive 外还有六组 Ranger 口令，每组都要确认。前三行分别对应 Ranger 管理员、Ambari 访问 Ranger 的账号、Ranger 数据库账号。页面初始用户名为 `admin`、`amb_ranger_admin`、`rangeradmin`。本套脚本创建的数据库账号是 `ranger`，口令在控制机现场目录的 `private/ranger.password`。后三行分别是 Usersync、Tagsync 和 KMS Keyadmin 的口令；用户名栏显示 N/A。[凭据页截图](web-extended-credentials.png) |
 
-含 Infra Solr 的五分卷版本已在三台机器复测。**Choose Services** 同时勾选 **Infra Solr**。在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png)
+含 Infra Solr 的五分卷版本已在三台机器复测。**Choose Services** 同时勾选 **Infra Solr**。在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048872993)
 
 在同一页切换到 **Ranger** 标签（右边的数字是待校验项数）。数据库类型选 **POSTGRES**，关闭由 Ambari 创建数据库及用户的选项。数据库主机填 `management.env` 的 `PG_HOST`，库名和用户名均填 `ranger`，驱动填 `org.postgresql.Driver`。复制已通过测试的 Hive JDBC 地址，把端口后面的库名从 `/hive?` 改为 `/ranger?`，保留其余 TLS 参数。点 **Test Connection** 后实测显示 **Connection OK**。[Ranger 连接成功截图](web-extended-ranger-connection.png)
 
