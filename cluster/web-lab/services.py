@@ -149,7 +149,9 @@ def configure_hive(page, password, shot):
     if "RANGER" in SERVICES:
         flavor = db.locator('.combo-widget[data-qa="DB_FLAVOR"]')
         if not flavor.is_visible():
-            db.get_by_text("Ranger", exact=True).first.click()
+            # The database tab also displays the number of outstanding validation issues.
+            db.get_by_text(re.compile(r"^\s*Ranger\s*(?:\d+)?\s*$", re.I)).click()
+        expect(flavor).to_be_visible()
         flavor.locator(".dropdown-toggle").click()
         flavor.get_by_text("POSTGRES", exact=True).click()
         switch = db.locator('[data-qa="create_db_dbuser"] input[type=checkbox]').first
