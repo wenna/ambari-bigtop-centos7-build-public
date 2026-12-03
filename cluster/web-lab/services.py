@@ -98,6 +98,47 @@ def set_field(scope, name, value):
     expect(field).to_have_value(value)
 
 
+def verify_extended_configuration(page, shot):
+    # Read the same collection that drives Ambari's red validation counters.
+    # Return only schema metadata. Credential values and validation text may contain secrets.
+    def errors():
+        return page.evaluate("""() => require('app').router.get('wizardStep7Controller.stepConfigs')
+          .flatMap(s => s.get('configsWithErrors').map(c => ({
+            service: s.get('serviceName'), key: c.get('name'), file: c.get('filename'),
+            category: c.get('category'), label: c.get('displayName'), type: c.get('displayType'),
+            required: c.get('isRequired'), empty: !c.get('value')
+          })))""")
+
+    scope = page.locator("#all-configurations")
+    pending = errors()
+    print("All Configurations validation", pending, flush=True)
+    for service in sorted({item["service"] for item in pending}):
+        scope.get_by_text(re.compile(rf"^{re.escape(service)}\s*(?:\d+)?$", re.I)).first.click()
+        advanced = scope.locator('a[data-bs-toggle="tab"]').filter(has_text=re.compile("advanced", re.I))
+        if advanced.count():
+            advanced.first.click()
+        for header in scope.locator('.panel-heading:has([data-qa="error-badge"])').all():
+            if header.locator(".icon-angle-down").count():
+                header.click()
+        for item in pending:
+            if item["service"] != service or item["key"] != "REPOSITORY_CONFIG_PASSWORD":
+                continue
+            fields = scope.locator('input[type=password][data-qa="REPOSITORY_CONFIG_PASSWORD"]:visible')
+            if fields.count() != 2:
+                continue
+            secret = "R9!" + secrets.token_hex(18)
+            try:
+                for field in fields.all():
+                    field.fill(secret)
+                    field.press("Tab")
+            except Exception:
+                raise RuntimeError(f"Unable to enter the {service} Ranger repository credential") from None
+        shot("07-validation-" + service)
+    remaining = errors()
+    if remaining:
+        raise RuntimeError(f"Ambari configuration fields still need attention: {remaining}")
+
+
 def configure_hive(page, password, shot):
     credentials = page.locator("#credentials .credentials-table")
     row = credentials.locator("tbody tr").filter(has_text="Hive Database")
@@ -177,6 +218,8 @@ def configure_hive(page, password, shot):
         expect(accounts.locator(f'input[data-qa="{prop}"]')).to_have_value(account)
     shot("07-service-accounts")
     advance(page, "#all-configurations")
+    if "RANGER" in SERVICES:
+        verify_extended_configuration(page, shot)
 
 
 def services(page, hosts, db_password, shot):
