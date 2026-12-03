@@ -1,6 +1,7 @@
 """Exercise steps 4–10 of the BIGTOP cluster installer in Chromium."""
 import os
 import re
+import secrets
 from pathlib import Path
 
 from playwright.sync_api import expect
@@ -111,6 +112,24 @@ def configure_hive(page, password, shot):
     except Exception:
         # Playwright call logs can include the argument passed to fill().
         raise RuntimeError("Could not complete the Hive credential fields") from None
+    if "RANGER" in SERVICES:
+        private = Path(os.environ["FIELD_SITE"]) / "private"
+        set_field(credentials, "db_user", "ranger")
+        for key in ("admin_password", "ranger_admin_password", "db_password",
+                    "rangerusersync_user_password", "rangertagsync_user_password", "keyadmin_user_password"):
+            path = private / ("ranger.password" if key == "db_password" else "lab-" + key)
+            if key != "db_password" and not path.exists():
+                with path.open("x") as stream:
+                    stream.write("R9!" + secrets.token_hex(18))
+            fields = credentials.locator(f'input[type=password][data-qa="{key}"]')
+            expect(fields).to_have_count(2)
+            try:
+                for field in fields.all():
+                    field.fill(path.read_text().strip())
+                    field.press("Tab")
+            except Exception:
+                raise RuntimeError(f"Could not complete the two Ranger {key} fields") from None
+        shot("07-ranger-credentials")
     advance(page, "#databases")
     db = page.locator("#databases")
     combo = db.locator('.combo-widget[data-qa="hive_database"]')

@@ -17,9 +17,14 @@ def enable(page, base, site, shot):
         warning.get_by_text("Proceed Anyway", exact=True).click()
     first.wait_for(timeout=90000)
     first.get_by_text(re.compile("Existing MIT KDC", re.I)).first.click()
-    checks = first.locator(".kerberos-step1-prerequiste-checkboxes")
-    for label in checks.all():
-        label.click()
+    checks = first.locator("#kerberos-step1-prerequisites-body .checkbox")
+    expect(checks).to_have_count(3)
+    for row in checks.all():
+        field = row.locator("input[type=checkbox]")
+        if not field.is_checked():
+            row.locator("label").click()
+        expect(field).to_be_checked()
+    expect(page.locator("#submit-kerberos-step1")).to_be_enabled()
     shot("k01-existing-mit")
     page.locator("#submit-kerberos-step1").click()
     scope = page.locator("#kerberos-wizard-step2")
@@ -30,9 +35,10 @@ def enable(page, base, site, shot):
               "admin_server_host": "yum.prod.example.internal", "admin_principal": "ambari/admin@PROD.EXAMPLE.INTERNAL"}
     for key, value in values.items():
         field = scope.locator(f'[data-qa="{key}"]:visible').first
-        if field.count():
-            field.fill(value)
-            field.press("Tab")
+        field.wait_for()
+        field.fill(value)
+        field.press("Tab")
+        expect(field).to_have_value(value)
     try:
         for field in scope.locator('input[type="password"]:visible').all():
             field.fill(password)

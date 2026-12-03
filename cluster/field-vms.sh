@@ -80,7 +80,9 @@ python3 ops/web-install-values.py --inventory "$s/hosts.csv" --site "$s/site.jso
 sudo systemctl restart chrony
 printf 'allow 192.168.199.0/24\n' | sudo tee -a /etc/chrony/conf.d/ci-clock.conf >/dev/null
 sudo systemctl restart chrony
-printf '192.168.199.11 %s\n' "$(cat "$s/host-keys/bd001.pub")" > "$s/known_hosts"
+for i in 1 2 3; do
+  printf '192.168.199.1%s %s\n' "$i" "$(cat "$s/host-keys/bd00$i.pub")"
+done > "$s/known_hosts"
 controller=siteadmin@192.168.199.11
 peer_site=/home/siteadmin/ambari-site
 ssh "${opts[@]}" "$controller" "mkdir -p -m 700 $peer_site/host-keys /home/siteadmin/.ssh"
@@ -99,10 +101,13 @@ mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/kdc-admin.password" "$s/private/"
 cd "$workspace"
+if [[ ${FIELD_PROFILE:-} == extended ]]; then
+  scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/ranger.password" "$s/private/"
+fi
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
 if ! /tmp/field-browser/bin/python cluster/web-lab/browser.py; then
   for i in 1 2 3; do
-    ssh "${opts[@]}" "siteadmin@bd00$i.field.test" 'sudo -n /bin/bash -s' <<'FAILED' || true
+    ssh "${opts[@]}" "siteadmin@192.168.199.1$i" 'sudo -n /bin/bash -s' <<'FAILED' || true
 hostname -f
 free -m
 df -h /
@@ -116,3 +121,4 @@ FAILED
   done
   exit 1
 fi
+ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh
