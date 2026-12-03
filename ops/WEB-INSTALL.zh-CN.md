@@ -19,4 +19,15 @@
 
 三节点测试中，左侧 **Cluster Admin → Kerberos** 显示 Kerberos 已禁用。点击 **Enable Kerberos** 后出现警告：启用或停用会删除 YARN 的本地目录和日志目录，并格式化 ResourceManager 状态。生产有运行中的作业时应先取消，安排维护窗口、排空作业并确认恢复方案。[实际警告截图](web-kerberos-yarn-warning.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/46919451421)
 
-Phoenix、Ranger 的完整页面安装及安全集群业务检查须以独立验收记录为准。HDFS/YARN 高可用另见[上线验收](SITE-ACCEPTANCE.zh-CN.md)。
+在空测试集群点 **Proceed Anyway** 后，Get Started 页选中了 **Existing MIT KDC**。即使 KDC 是本次现场新建的，到这一步它已经运行。页面要求确认三项条件：各节点能访问 KDC 和管理服务、已备好 KDC 管理凭据、Ambari 与所有节点的 Java 已具备所需加密支持。截图中三项均未勾选，**Next** 为灰色。此记录到此为止。[页面截图](web-kerberos-existing-mit.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47008338926)
+
+## HBase、Phoenix 和 Ranger 页面实测进度
+
+| 已到达的页面 | 测试时实际看到的配置 |
+|---|---|
+| Choose Services | 在七项基础服务上增加勾选 **HBase、Phoenix、Ranger**。[选择截图](web-extended-services.png) |
+| Assign Masters | 此次三机分配为 bd001 运行 HBase Master，bd002 运行 Ranger Admin 和 Ranger Usersync。[主组件截图](web-extended-masters.png) |
+| Assign Slaves and Clients | bd003 勾选 RegionServer 和 Ranger Tagsync；三台都勾选 Client，页面的客户端列表包含 Phoenix Client。[节点截图](web-extended-clients.png) |
+| Customize Services → Credentials | 除 Hive 外还有六组 Ranger 口令，每组都要确认。前三行分别对应 Ranger 管理员、Ambari 访问 Ranger 的账号、Ranger 数据库账号。页面初始用户名为 `admin`、`amb_ranger_admin`、`rangeradmin`。本套脚本创建的数据库账号是 `ranger`，口令在控制机现场目录的 `private/ranger.password`。后三行分别是 Usersync、Tagsync 和 KMS Keyadmin 的口令；用户名栏显示 N/A。[凭据页截图](web-extended-credentials.png) |
+
+这次实测只填了 Hive 凭据，**Next** 保持灰色，尚未提交扩展服务安装。Ranger 页面检索审计、Phoenix SQL 和整个集群启用 Kerberos 仍待验证。[本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47009170291) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
