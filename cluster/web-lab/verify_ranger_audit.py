@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -120,7 +121,7 @@ test -x "$hdfs"
             expect(facet.locator("input").first).to_have_value(resource)
             refresh = page.locator('button[data-id="refresh"]')
             query_deadline = time.monotonic() + 180
-            event = None
+            matches = {}
             while time.monotonic() < query_deadline:
                 with page.expect_response(lambda r: "/service/assets/accessAudit" in r.url) as received:
                     refresh.click()
@@ -133,21 +134,34 @@ test -x "$hdfs"
                     if (item.get("requestUser") == "siteadmin" and item.get("resourcePath") == resource
                             and item.get("accessResult") == 1 and item.get("accessType") == "read"
                             and item.get("repoName") == service and item.get("policyId") == policy_id):
-                        event = item
-                        break
-                if event:
+                        matches[str(item["eventId"])] = item
+                if matches:
                     break
                 page.wait_for_timeout(4000)
-            if not event:
+            if not matches:
                 raise RuntimeError("The Ranger audit page did not return the policy-authorized HDFS read")
             row = page.get_by_role("row").filter(has_text="siteadmin").filter(has_text=resource)
-            expect(row.filter(has_text=re.compile("Allowed", re.I)).first).to_be_visible()
+            row = row.filter(has=page.get_by_role("cell", name="Allowed", exact=True)).filter(
+                has=page.get_by_role("cell", name=re.compile("^read$", re.I))).first
+            expect(row).to_be_visible()
             page.screenshot(path=str(evidence / "ranger-access-audit.png"))
+            row.get_by_role("cell", name=re.compile("^read$", re.I)).click()
+            detail = page.locator('.modal:visible a[href*="#!/reports/audit/eventlog/"]')
+            expect(detail).to_be_visible()
+            fragment = urlsplit(detail.get_attribute("href")).fragment
+            found = re.fullmatch(r"!/reports/audit/eventlog/([a-zA-Z0-9._:-]+)", fragment)
+            if not found or found[1] not in matches:
+                raise RuntimeError("The selected row and the filtered Ranger response have different event IDs")
+            event_id = found[1]
+            event = matches[event_id]
+            with page.expect_popup() as popup:
+                detail.click()
+            event_page = popup.value
+            expect(event_page).to_have_url(re.compile(re.escape("#" + fragment) + "$"))
+            expect(event_page.locator("body")).to_contain_text(resource)
+            event_page.screenshot(path=str(evidence / "ranger-access-event.png"))
             browser.close()
 
-        event_id = str(event["eventId"])
-        if not re.fullmatch(r"[a-zA-Z0-9._:-]+", event_id):
-            raise ValueError("Unexpected Ranger audit event ID format")
         collections = api(solr + "/admin/collections?action=LIST&wt=json")["collections"]
         hits = []
         params = urlencode({"q": '{!term f=id}' + event_id, "wt": "json", "rows": 2})
@@ -165,13 +179,24 @@ test -x "$hdfs"
                   "ranger": {k: event[k] for k in ("eventId", "eventTime", "accessType", "repoName",
                                                    "policyId", "accessResult", "resourcePath", "requestUser")}}
         (evidence / "ranger-access-audit.json").write_text(json.dumps(report, indent=2) + "\n")
-        print(f"RANGER_AUDIT_PASSED event={event_id} policy={policy_id} collection={collection}")
     finally:
-        try:
-            if policy_id is not None:
+        primary_error = sys.exc_info()[1]
+        failures = []
+        if policy_id is not None:
+            try:
                 api(f"{policy_url}/{policy_id}", auth, "DELETE")
-        finally:
+            except Exception as exc:
+                failures.append(f"Ranger policy {policy_id}: {exc}")
+        try:
             ssh(f'runuser -u hdfs -- "$hdfs" dfs -rm -f {resource}', privileged=True)
+        except Exception as exc:
+            failures.append(f"HDFS file {resource}: {exc}")
+        if failures:
+            message = "Cleanup failed: " + "; ".join(failures)
+            if primary_error is None:
+                raise RuntimeError(message)
+            print(message, file=sys.stderr)
+    print(f"RANGER_AUDIT_PASSED event={event_id} policy={policy_id} collection={collection}")
 
 
 if __name__ == "__main__":
