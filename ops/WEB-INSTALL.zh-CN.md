@@ -36,4 +36,6 @@
 
 含 Infra Solr 的五分卷版本已在三台机器复测。**Choose Services** 同时勾选 **Infra Solr**。在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png)
 
-同一页上的 Ranger 标签显示为 **RANGER 2**。本次自动操作停在切换该标签之前，尚未提交扩展服务安装。Ranger 审计检索、Phoenix SQL 和整个集群启用 Kerberos 仍待验证。[扩展组件实测记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048872993) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
+在同一页切换到 **Ranger** 标签（右边的数字是待校验项数）。数据库类型选 **POSTGRES**，关闭由 Ambari 创建数据库及用户的选项。数据库主机填 `management.env` 的 `PG_HOST`，库名和用户名均填 `ranger`，驱动填 `org.postgresql.Driver`。复制已通过测试的 Hive JDBC 地址，把端口后面的库名从 `/hive?` 改为 `/ranger?`，保留其余 TLS 参数。点 **Test Connection** 后实测显示 **Connection OK**。[Ranger 连接成功截图](web-extended-ranger-connection.png)
+
+随后经过 **Directories / Accounts**，到 **All Configurations** 时仍有六项校验提示，分别在 HDFS、YARN、Hive、HBase 各一项及 Ranger 两项。此次 **Next** 不可点击，扩展服务尚未提交安装。Phoenix SQL、Ranger 页面审计检索和整个集群启用 Kerberos 仍待验收。[配置校验截图](web-extended-validation.png) · [原始运行记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47084668343) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
