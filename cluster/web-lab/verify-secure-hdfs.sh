@@ -16,7 +16,7 @@ sys.exit(not required.issubset(started) or bool(bad))'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export KRB5CCNAME=FILE:$tmp/ticket
-export KRB5_CONFIG=/etc/bigtop-kdc/client.conf
+unset KRB5_CONFIG
 hdfs=$(command -v hdfs || find /usr/bigtop -path '*/bin/hdfs' -type f -print -quit)
 test -x "$hdfs"
 test "$("$hdfs" getconf -confKey hadoop.security.authentication)" = kerberos
@@ -25,7 +25,7 @@ if "$hdfs" dfs -ls / > "$tmp/no-ticket" 2>&1; then
   exit 1
 fi
 grep -Eiq 'kerberos|GSS|SASL|credential|Failed to find any Kerberos tgt' "$tmp/no-ticket"
-realm=$(awk '/default_realm/{print $3}' "$KRB5_CONFIG")
+realm=$(awk '/default_realm/{print $3}' /etc/bigtop-kdc/client.conf)
 principal="fieldcheck-$RANDOM@$realm"
 kadmin.local -r "$realm" -q "addprinc -randkey $principal"
 kadmin.local -r "$realm" -q "ktadd -k $tmp/client.keytab $principal"

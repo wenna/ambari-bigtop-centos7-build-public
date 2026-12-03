@@ -18,4 +18,6 @@
 
 [离线依赖解析、签名核对、断网安装与归档](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/44273252473)
 
-共节点控制机候选包另含 controller-repo/，其签名 EL7 RPM 提供 Nginx、Docker Engine、MIT Kerberos 服务端/客户端及依赖。交付清单以各 RPM 文件名和校验值为准。含 manifests/security-rpms.sha256 的版本增加 Phoenix 5.1.3、Ranger 2.4.0 及选定插件；Ranger Kylin 插件未纳入此构建。
+共节点控制机候选包另含 controller-repo/，其签名 EL7 RPM 提供 Nginx、Docker Engine、MIT Kerberos 服务端/客户端及依赖。交付清单以各 RPM 文件名和校验值为准。三节点实测的 krb5-server、krb5-workstation 和 krb5-libs 版本均为 1.15.1-55.el7_9.x86_64。
+
+候选包 `el7-ambari-native-rc-47016100391` 在上述 63 个应用 RPM 上增加 10 个，共 73 个。新增包为 Phoenix 5.1.3、Ranger 2.4.0 Admin/Usersync/Tagsync 和 HBase/HDFS/Hive/YARN 四个插件、Ambari Infra Solr 服务端及客户端。两个 Infra RPM 的版本均为 3.0.0.0-SNAPSHOT，内含 Solr 8.11.2；构建脚本固定了上游提交及 Solr 压缩包摘要。精确文件名、SHA-256 与依赖见 `manifests/security-rpms.sha256` 和 `manifests/application-rpm-requires.txt`。[分卷核验日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47016100391) · [Infra Solr 构建日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47010927543)

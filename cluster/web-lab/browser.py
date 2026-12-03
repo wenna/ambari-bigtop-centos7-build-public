@@ -54,7 +54,7 @@ with sync_playwright() as engine:
         from services import services
         initial(page, base, hosts, repo, shot, cluster)
         services(page, hosts, password, shot)
-        if "FIELD_SITE" in os.environ:
+        if "FIELD_SITE" in os.environ and os.environ.get("FIELD_PROFILE") != "extended":
             from kerberos_wizard import enable
             enable(page, base, settings, shot)
     except Exception:

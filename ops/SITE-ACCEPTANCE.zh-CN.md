@@ -10,7 +10,7 @@
 | 网络 / 名称与路由 | 管理和业务子网、网关、DNS、短名/FQDN、证书 SAN、SSH_PORT、已验证的 host keys | 控制机及节点对所有对端执行 `getent ahosts 实际FQDN`；每节点的 `hostname -f` 要与清单完全一致。多网卡选定实际互联地址。登记 DNS 和时间源，DNS 常用 UDP/TCP 53、NTP 用 UDP 123。|
 | 网络 / 管理与数据流量 | 浏览器→Server 的管理地址；Agent→Server；各节点→两个 yum 根地址；Server/Hive→数据库；NN 间 fencing | 运维入口默认 TCP 8080（启用 TLS 后使用站点实际端口）；Agent 常用 TCP 8440、8441；数据库默认 TCP 5432。逐条核对[各服务流向与端口表](README.md#2-安装前准备)，按真实配置、双向路由、防火墙及 SELinux 策略验收。所有节点执行 `curl -fsS 仓库根地址/repodata/repomd.xml -o /dev/null`，两个仓库各测一次。 |
 | 系统管理员 / SSH 与时钟 | management.env 中的管理员、密钥及 UPSTREAM_NTP | 先确认初始普通管理员和公钥信任，再由管理脚本建立信任并安装。事先由现场维护时间时，运行 `chronyc -n sources` 和 `chronyc tracking`；须有选中的授时时钟源。管理脚本会配置 chrony、主机名及 hosts。 |
-| DBA / 两个独立数据库 | Ambari 的 PG_*；Hive 的 pg_url、pg_user、hive_database；备份目标和数据库主备端点 | DBA 按[建库示例](README.md#2-安装前准备)创建库与所有者，确认 pg_hba、TLS、CA、口令文件和数据库可写。数据库切换后应保持证书域名及写端点有效。Hive 在向导中执行 Test Connection。 |
+| DBA / 数据库 | 控制机的 PG_HOST、集群网段、私有口令目录及备份目标 | 管理脚本创建 Ambari 与 Hive 库，在扩展包中还创建 Ranger 库。核对脚本的 TLS 登录结果，在向导中测试业务库连接。生产如采用数据库主备，须另行验证写端点切换、证书域名及恢复。 |
 | 运维 / 交付版本 | 发布标签、套件摘要、KIT_ROOT、应用/依赖仓库 URL | 分卷及包内校验均成功；所有节点的交付目录一致并受保护。对照 WEB-INSTALL 在 redhat7 行填应用仓库；各主机另启用系统依赖仓库。 |
 | 运维 / 身份和上线入口 | 初始管理员、安装账号、管理网 URL、服务身份、API netrc | 脚本回报全部 Agent HEALTHY 后，用浏览器打开 `http://实际Ambari主机:8080` 或已配置的 HTTPS 管理入口。全新默认初始化下为 Ambari 应用账号 `admin`、初始口令 `admin`；首次在隔离管理网登录后立即轮换并更新 netrc。它与 Linux 安装账号分别维护。 |
 

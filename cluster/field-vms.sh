@@ -121,4 +121,11 @@ FAILED
   done
   exit 1
 fi
-ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh
+if [[ ${FIELD_PROFILE:-} == extended ]]; then
+  status=0
+  ssh "${opts[@]}" "$controller" 'bash -s' < cluster/web-lab/verify-phoenix.sh || status=1
+  /tmp/field-browser/bin/python cluster/web-lab/verify_ranger_audit.py || status=1
+  exit "$status"
+else
+  ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh
+fi
