@@ -25,7 +25,7 @@ cp ../kit-manifest.sha256 "$s/"
 bash ops/install-management.sh "$s" install
 ```
 
-脚本从随包仓库安装控制机依赖，建立信任、配置主机名和解析、同步时钟，准备 PostgreSQL 管理库和 Hive 库、发布两套 yum 源、分发已校验的包，再安装 Ambari Server/Agent。控制机从上游授时，其他节点从控制机授时。看到 `All N inventory hosts HEALTHY`，数量与 nodes.csv 一致，才进入第二部分。记录脚本打印的页面地址、仓库地址和 Hive JDBC 地址。节点清单仅用于远程准备及注册；中间生成的 hosts.csv、bootstrap.csv 无需编辑。
+脚本从随包仓库安装控制机依赖，建立信任、配置主机名和解析、同步时钟，准备 Ambari 与 Hive 数据库（扩展包还建立 Ranger 库及同名账号）、发布两套 yum 源、分发已校验的包，再安装 Ambari Server/Agent。控制机从上游授时，其他节点从控制机授时。看到 `All N inventory hosts HEALTHY`，数量与 nodes.csv 一致，才进入第二部分。记录脚本打印的页面地址、仓库地址和 Hive JDBC 地址。节点清单仅用于远程准备及注册；中间生成的 hosts.csv、bootstrap.csv 无需编辑。
 
 ## 二、在浏览器安装 Hadoop 服务
 
@@ -42,4 +42,4 @@ bash ops/install-management.sh "$s" install
 
 KDC 验票成功后，再在 Ambari 启用集群 Kerberos。现场参数为 MIT KDC、management.env 的 KRB_REALM、KDC 和管理地址 REPO_HOST，以及管理员 `ambari/admin@实际REALM`。管理员口令在 `$s/private/kdc-admin.password`。这部分页面验收尚待完成；单独取得票据只覆盖 KDC。
 
-Phoenix、Ranger 的 RPM、依赖和页面验收应以**本次发布说明**为准。旧七服务包中没有这两项；仅出现服务菜单不能作为验收结果。
+含审计组件的[候选包](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-5d224da1de78aaa0115f)有五个分卷。解包后，Phoenix、Ranger、Infra Solr 服务端和客户端 RPM 在 `yum-staging/`；管理脚本将这个目录发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。Ranger 和 Phoenix 的页面验收进度见[实测步骤](WEB-INSTALL.zh-CN.md)。

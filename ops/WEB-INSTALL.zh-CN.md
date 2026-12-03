@@ -21,6 +21,8 @@
 
 在无业务作业的测试集群点 **Proceed Anyway** 后，Get Started 页选中了 **Existing MIT KDC**。即使 KDC 是本次现场新建的，到这一步它已经运行。页面要求确认三项条件：各节点能访问 KDC 和管理服务、已备好 KDC 管理凭据、Ambari 与所有节点的 Java 已具备所需加密支持。截图中三项均未勾选，**Next** 不可点击。此记录到此为止。[页面截图](web-kerberos-existing-mit.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47008338926)
 
+复测逐项勾选上述三项后，**Next** 进入 **Configure Kerberos**。带红色必填标志的五项是 **KDC hosts、Realm name、Kadmin host、Admin principal、Admin password**，口令需要输入两遍。页面还有 **Test KDC Connection** 按钮。本次记录停在填写之前。[配置页截图](web-kerberos-configure.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47015399423)
+
 ## HBase、Phoenix 和 Ranger 页面实测进度
 
 | 已到达的页面 | 测试时实际看到的配置 |

@@ -5,11 +5,11 @@
 | 责任人 / 项目 | 现场值或参数 | 提交安装前怎样确认 |
 |---|---|---|
 | 系统管理员 / 操作系统 | 每台 CentOS Linux 7.9.2009、x86_64；systemd 为 PID 1 | 逐台运行 `cat /etc/centos-release`、`uname -m`、`ps -p 1 -o comm=`、`systemctl show -p Version`。普通 sleep 容器不满足生产操作系统预检。镜像须提供 sshd、sudo、yum、系统 Python 和 util-linux。控制机提供 Bash、Python 3.6+、SSH。 |
-| 架构和存储 / 数量与故障域 | 服务器数、实际机架、每个角色的机型、内存/vCPU、磁盘和冗余目标 | 每台一行 hosts.csv；对照资产表查 FQDN、IP、rack。3 个仲裁成员分别放在 3 个独立故障域；两台 NN、两台 RM 各自跨域。记录整机失效后剩余 YARN 资源和磁盘空间。清单的 rack 是规划记录，现场需核实 Hadoop 拓扑映射（`hdfs dfsadmin -printTopology`）。 |
+| 架构和存储 / 数量与故障域 | 服务器数、实际机架、每个角色的机型、内存/vCPU、磁盘和冗余目标 | 每台一行 nodes.csv；对照资产表核对 FQDN、IP 和机架。3 个仲裁成员分别放在 3 个独立故障域；两台 NN、两台 RM 各自跨域。记录整机失效后剩余 YARN 资源和磁盘空间。现场需核实 Hadoop 拓扑映射（`hdfs dfsadmin -printTopology`）。 |
 | 系统管理员 / 文件系统 | REQUIRED_MOUNTS、WORKER_MOUNTS、MIN_FREE_MIB，HDFS、YARN 本地和日志路径 | `lsblk -f`、`findmnt --verify`、`df -hPT`、`df -i`，核对挂载持久化。阈值以每个挂载点为单位。共节点主机须给 OS、Ambari、各 JVM 和页缓存留足内存，再确定 NM 内存和 vCore。 |
 | 网络 / 名称与路由 | 管理和业务子网、网关、DNS、短名/FQDN、证书 SAN、SSH_PORT、已验证的 host keys | 控制机及节点对所有对端执行 `getent ahosts 实际FQDN`；每节点的 `hostname -f` 要与清单完全一致。多网卡选定实际互联地址。登记 DNS 和时间源，DNS 常用 UDP/TCP 53、NTP 用 UDP 123。|
 | 网络 / 管理与数据流量 | 浏览器→Server 的管理地址；Agent→Server；各节点→两个 yum 根地址；Server/Hive→数据库；NN 间 fencing | 运维入口默认 TCP 8080（启用 TLS 后使用站点实际端口）；Agent 常用 TCP 8440、8441；数据库默认 TCP 5432。逐条核对[各服务流向与端口表](README.md#2-安装前准备)，按真实配置、双向路由、防火墙及 SELinux 策略验收。所有节点执行 `curl -fsS 仓库根地址/repodata/repomd.xml -o /dev/null`，两个仓库各测一次。 |
-| 系统管理员 / SSH 与时钟 | access.env、site.env、bootstrap.csv、NTP_SOURCES | 先确认初始普通管理员和公钥信任，再运行操作单的 plan/apply。事先由现场维护时间时，运行 `chronyc -n sources` 和 `chronyc tracking`；须有选中的授时时钟源。需脚本配置 chrony、名称和 hosts 时使用 PREPARE_OS=1。 |
+| 系统管理员 / SSH 与时钟 | management.env 中的管理员、密钥及 UPSTREAM_NTP | 先确认初始普通管理员和公钥信任，再由管理脚本建立信任并安装。事先由现场维护时间时，运行 `chronyc -n sources` 和 `chronyc tracking`；须有选中的授时时钟源。管理脚本会配置 chrony、主机名及 hosts。 |
 | DBA / 两个独立数据库 | Ambari 的 PG_*；Hive 的 pg_url、pg_user、hive_database；备份目标和数据库主备端点 | DBA 按[建库示例](README.md#2-安装前准备)创建库与所有者，确认 pg_hba、TLS、CA、口令文件和数据库可写。数据库切换后应保持证书域名及写端点有效。Hive 在向导中执行 Test Connection。 |
 | 运维 / 交付版本 | 发布标签、套件摘要、KIT_ROOT、应用/依赖仓库 URL | 分卷及包内校验均成功；所有节点的交付目录一致并受保护。对照 WEB-INSTALL 在 redhat7 行填应用仓库；各主机另启用系统依赖仓库。 |
 | 运维 / 身份和上线入口 | 初始管理员、安装账号、管理网 URL、服务身份、API netrc | 脚本回报全部 Agent HEALTHY 后，用浏览器打开 `http://实际Ambari主机:8080` 或已配置的 HTTPS 管理入口。全新默认初始化下为 Ambari 应用账号 `admin`、初始口令 `admin`；首次在隔离管理网登录后立即轮换并更新 netrc。它与 Linux 安装账号分别维护。 |
