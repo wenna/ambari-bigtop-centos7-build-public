@@ -140,12 +140,33 @@ def configure_hive(page, password, shot):
     set_field(db, "javax.jdo.option.ConnectionUserName", "hive_catalog")
     set_field(db, "javax.jdo.option.ConnectionDriverName", "org.postgresql.Driver")
     set_field(db, "javax.jdo.option.ConnectionURL", JDBC)
-    test = db.locator(".db-connection")
+    test = combo.locator("xpath=ancestor::*[.//div[contains(@class,'db-connection')]][1]").locator(".db-connection:visible").first
     test.locator(".btn-primary:not(.disabled)").click()
     result = test.locator(".connection-result a")
     expect(result).to_have_text("Connection OK", timeout=180000)
     expect(db.locator('input[data-qa="javax.jdo.option.ConnectionURL"]:visible')).to_have_value(JDBC)
     shot("07-database-connected")
+    if "RANGER" in SERVICES:
+        flavor = db.locator('.combo-widget[data-qa="DB_FLAVOR"]')
+        if not flavor.is_visible():
+            db.get_by_text("Ranger", exact=True).first.click()
+        flavor.locator(".dropdown-toggle").click()
+        flavor.get_by_text("POSTGRES", exact=True).click()
+        switch = db.locator('[data-qa="create_db_dbuser"] input[type=checkbox]').first
+        if switch.is_checked():
+            switch.locator("xpath=..").click()
+        expect(switch).not_to_be_checked()
+        from urllib.parse import urlsplit
+        pg = urlsplit(JDBC.removeprefix("jdbc:"))
+        set_field(db, "db_host", pg.hostname)
+        set_field(db, "db_name", "ranger")
+        set_field(db, "db_user", "ranger")
+        set_field(db, "ranger.jpa.jdbc.driver", "org.postgresql.Driver")
+        set_field(db, "ranger.jpa.jdbc.url", JDBC.replace("/hive?", "/ranger?"))
+        test = flavor.locator("xpath=ancestor::*[.//div[contains(@class,'db-connection')]][1]").locator(".db-connection:visible").first
+        test.locator(".btn-primary:not(.disabled)").click()
+        expect(test.locator(".connection-result a")).to_have_text("Connection OK", timeout=180000)
+        shot("07-ranger-database-connected")
     advance(page, "#directories")
     advance(page, 'input[data-qa="hdfs_user"]')
     accounts = page.locator("#serviceConfig")

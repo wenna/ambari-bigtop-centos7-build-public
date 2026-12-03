@@ -8,12 +8,15 @@ client=(curl -fsS --globoff --netrc-file /etc/bigtop-deploy/ambari.netrc)
 "${client[@]}" "$api/host_components?fields=HostRoles/state,HostRoles/desired_state" | python3 -c '
 import json,sys
 roles=[r["HostRoles"] for r in json.load(sys.stdin)["items"]]
-bad=[(r["host_name"],r["component_name"],r["state"],r["desired_state"]) for r in roles if r["state"] != r["desired_state"]]
+required={"NAMENODE","DATANODE","RESOURCEMANAGER","NODEMANAGER","ZOOKEEPER_SERVER","HIVE_SERVER"}
+started={r["component_name"] for r in roles if r["state"]=="STARTED"}
+bad=[(r["host_name"],r["component_name"],r["state"],r["desired_state"]) for r in roles if r["state"] != r["desired_state"] or (r["component_name"] in required and r["state"]!="STARTED")]
 print("Host components:",len(roles),"mismatches:",bad)
-sys.exit(not roles or bool(bad))'
+sys.exit(not required.issubset(started) or bool(bad))'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export KRB5CCNAME=FILE:$tmp/ticket
+export KRB5_CONFIG=/etc/bigtop-kdc/client.conf
 hdfs=$(command -v hdfs || find /usr/bigtop -path '*/bin/hdfs' -type f -print -quit)
 test -x "$hdfs"
 test "$("$hdfs" getconf -confKey hadoop.security.authentication)" = kerberos
@@ -22,7 +25,6 @@ if "$hdfs" dfs -ls / > "$tmp/no-ticket" 2>&1; then
   exit 1
 fi
 grep -Eiq 'kerberos|GSS|SASL|credential|Failed to find any Kerberos tgt' "$tmp/no-ticket"
-export KRB5_CONFIG=/etc/bigtop-kdc/client.conf
 realm=$(awk '/default_realm/{print $3}' "$KRB5_CONFIG")
 principal="fieldcheck-$RANDOM@$realm"
 kadmin.local -r "$realm" -q "addprinc -randkey $principal"

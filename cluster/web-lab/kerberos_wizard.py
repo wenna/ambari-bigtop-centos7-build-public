@@ -27,9 +27,9 @@ def enable(page, base, site, shot):
     expect(page.locator("#submit-kerberos-step1")).to_be_enabled()
     shot("k01-existing-mit")
     page.locator("#submit-kerberos-step1").click()
-    scope = page.locator("#kerberos-wizard-step2")
-    scope.wait_for(timeout=120000)
-    scope.locator("input:visible").first.wait_for(timeout=90000)
+    page.wait_for_url("**/enable/step2", timeout=120000)
+    scope = page
+    scope.locator('input[data-qa="kdc_hosts"]:visible').wait_for(timeout=90000)
     password = (Path(site) / "private/kdc-admin.password").read_text().strip()
     values = {"realm": "PROD.EXAMPLE.INTERNAL", "kdc_hosts": "yum.prod.example.internal",
               "admin_server_host": "yum.prod.example.internal", "admin_principal": "ambari/admin@PROD.EXAMPLE.INTERNAL"}
