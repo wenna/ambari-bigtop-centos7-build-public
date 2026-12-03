@@ -14,7 +14,7 @@ def enable(page, base, site, shot):
         # Disposable isolated CI cluster, before submission of any user workloads.
         expect(warning).to_contain_text("YARN log and local dir will be deleted")
         shot("k00-yarn-warning")
-        warning.get_by_role("button", name=re.compile("Proceed Anyway", re.I)).click()
+        warning.get_by_text("Proceed Anyway", exact=True).click()
     first.wait_for(timeout=90000)
     first.get_by_text(re.compile("Existing MIT KDC", re.I)).first.click()
     checks = first.locator(".kerberos-step1-prerequiste-checkboxes")

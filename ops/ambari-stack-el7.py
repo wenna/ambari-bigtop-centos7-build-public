@@ -57,9 +57,9 @@ def changes(root, extended=False):
                 raise ValueError('Missing inherited redhat7 metadata for ' + svc)
             entry = ET.SubElement(specs, 'osSpecific')
             ET.SubElement(entry, 'osFamily').text = 'redhat7'
-            packages = ET.SubElement(entry, 'packages')
+            package_list = ET.SubElement(entry, 'packages')
             for rpm in packages[svc]:
-                ET.SubElement(ET.SubElement(packages, 'package'), 'name').text = rpm.replace('@', '${stack_version}')
+                ET.SubElement(ET.SubElement(package_list, 'package'), 'name').text = rpm.replace('@', '${stack_version}')
             start = rendered.index('<name>' + svc + '</name>')
             end = rendered.index('</service>', start)
             rendered = rendered[:end] + ET.tostring(specs, encoding='unicode') + '\n    ' + rendered[end:]
