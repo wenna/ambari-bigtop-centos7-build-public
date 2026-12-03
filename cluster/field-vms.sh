@@ -105,6 +105,20 @@ if [[ ${FIELD_PROFILE:-} == extended ]]; then
   scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/ranger.password" "$s/private/"
 fi
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
+if [[ ${FIELD_PROFILE:-} == kerberos ]]; then
+  # Verify the actual administrative service ticket and remote kadmind, not just the TGT.
+  ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' <<'KDC'
+set -eu
+export KRB5_CONFIG=/etc/bigtop-kdc/client.conf
+read -r realm admin_host < /etc/bigtop-kdc/complete
+cache=$(mktemp -d)
+trap 'rm -rf "$cache"' EXIT
+export KRB5CCNAME="FILE:$cache/ticket"
+kinit -S kadmin/admin "ambari/admin@$realm" < /etc/bigtop-kdc/admin.password
+klist
+kadmin -c "$cache/ticket" -p "ambari/admin@$realm" -r "$realm" -s "$admin_host" -q "getprinc ambari/admin@$realm" | grep -Fx "Principal: ambari/admin@$realm"
+KDC
+fi
 if ! /tmp/field-browser/bin/python cluster/web-lab/browser.py; then
   for i in 1 2 3; do
     ssh "${opts[@]}" "siteadmin@192.168.199.1$i" 'sudo -n /bin/bash -s' <<'FAILED' || true

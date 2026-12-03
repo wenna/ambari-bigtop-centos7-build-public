@@ -31,6 +31,17 @@ def enable(page, base, site, shot):
     scope = page
     scope.locator('input[data-qa="kdc_hosts"]:visible').wait_for(timeout=90000)
     password = (Path(site) / "private/kdc-admin.password").read_text().strip()
+    def report_error(response):
+        if response.status >= 400 and response.url.split("?")[0].endswith("/requests"):
+            try:
+                reason = response.json().get("message", "").replace(password, "[redacted]")
+                # Keep the error description, discarding echoed commands or request bodies.
+                reason = re.split(r"(?im)command:|stdout:|request body:|credential[s]?\s*[:=]", reason)[0]
+                reason = re.sub(r"[a-fA-F0-9]{32,}", "[redacted]", reason)
+                print("Ambari Kerberos HTTP", response.status, reason[:900], flush=True)
+            except Exception:
+                print("Ambari Kerberos HTTP", response.status, flush=True)
+    page.on("response", report_error)
     values = {"realm": "PROD.EXAMPLE.INTERNAL", "kdc_hosts": "yum.prod.example.internal",
               "admin_server_host": "yum.prod.example.internal", "admin_principal": "ambari/admin@PROD.EXAMPLE.INTERNAL"}
     for key, value in values.items():
@@ -45,6 +56,13 @@ def enable(page, base, site, shot):
             field.press("Tab")
     except Exception:
         raise RuntimeError("Could not fill KDC credential") from None
+    page.get_by_text("Advanced kerberos-env", exact=True).click()
+    admin_service = page.locator('input[data-qa="kadmin_principal_name"]:visible')
+    admin_service.fill("kadmin/admin")
+    admin_service.press("Tab")
+    expect(admin_service).to_have_value("kadmin/admin")
+    shot("k02-kadmin-service")
+    page.get_by_text("Advanced kerberos-env", exact=True).click()
     shot("k02-configure")
     for step in range(2, 9):
         button = page.locator(f"#submit-kerberos-step{step}")
