@@ -21,7 +21,9 @@
 
 在无业务作业的测试集群点 **Proceed Anyway** 后，Get Started 页选中了 **Existing MIT KDC**。即使 KDC 是本次现场新建的，到这一步它已经运行。页面要求确认三项条件：各节点能访问 KDC 和管理服务、已备好 KDC 管理凭据、Ambari 与所有节点的 Java 已具备所需加密支持。截图中三项均未勾选，**Next** 不可点击。此记录到此为止。[页面截图](web-kerberos-existing-mit.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47008338926)
 
-复测逐项勾选上述三项后，**Next** 进入 **Configure Kerberos**。带红色必填标志的五项是 **KDC hosts、Realm name、Kadmin host、Admin principal、Admin password**，口令需要输入两遍。页面还有 **Test KDC Connection** 按钮。本次记录停在填写之前。[配置页截图](web-kerberos-configure.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47015399423)
+逐项确认后点 **Next** 进入 **Configure Kerberos**。本次 **KDC hosts** 和 **Kadmin host** 均填 `yum.prod.example.internal`，**Realm name** 填 `PROD.EXAMPLE.INTERNAL`，**Admin principal** 填 `ambari/admin@PROD.EXAMPLE.INTERNAL`，**Admin password** 输入两遍。现场主机和域取自 `management.env` 的 `REPO_HOST`、`KRB_REALM`，口令取自现场目录的 `private/kdc-admin.password`。[配置页实测截图](web-kerberos-filled.png)
+
+点 **Next** 后进入 **Install and Test Kerberos Client**。本次页面随后提示 **Invalid KDC administrator credentials**，要求重新输入管理员主体和口令。出现该提示时，保留任务记录并核对凭据；此时集群启用尚未通过验收。[提示截图](web-kerberos-admin-session.png) · [原始操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048879742)
 
 ## HBase、Phoenix 和 Ranger 页面实测进度
 
@@ -32,4 +34,6 @@
 | Assign Slaves and Clients | bd003 勾选 RegionServer 和 Ranger Tagsync；三台都勾选 Client，页面的客户端列表包含 Phoenix Client。[节点截图](web-extended-clients.png) |
 | Customize Services → Credentials | 除 Hive 外还有六组 Ranger 口令，每组都要确认。前三行分别对应 Ranger 管理员、Ambari 访问 Ranger 的账号、Ranger 数据库账号。页面初始用户名为 `admin`、`amb_ranger_admin`、`rangeradmin`。本套脚本创建的数据库账号是 `ranger`，口令在控制机现场目录的 `private/ranger.password`。后三行分别是 Usersync、Tagsync 和 KMS Keyadmin 的口令；用户名栏显示 N/A。[凭据页截图](web-extended-credentials.png) |
 
-这次实测只填了 Hive 凭据，**Next** 不可点击，尚未提交扩展服务安装。Ranger 页面检索审计、Phoenix SQL 和整个集群启用 Kerberos 仍待验证。[本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47009170291) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
+含 Infra Solr 的五分卷版本已在三台机器复测。**Choose Services** 同时勾选 **Infra Solr**。在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png)
+
+同一页上的 Ranger 标签显示为 **RANGER 2**。本次自动操作停在切换该标签之前，尚未提交扩展服务安装。Ranger 审计检索、Phoenix SQL 和整个集群启用 Kerberos 仍待验证。[扩展组件实测记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048872993) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
