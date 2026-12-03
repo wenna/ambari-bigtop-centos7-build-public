@@ -1,0 +1,26 @@
+name: Build Ambari Infra Solr RPMs on CentOS 7.9
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: apache/ambari-infra
+          ref: cc48de866cf5e0a2c71b7f190cba91390b3d1339
+          path: upstream/ambari-infra
+          persist-credentials: false
+      - name: Compile server and client and record package metadata
+        run: bash scripts/build-infra-solr.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: el7-rpms-infra-solr
+          path: artifacts/infra-solr/
+          compression-level: 0
+          retention-days: 7
