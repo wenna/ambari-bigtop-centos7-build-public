@@ -11,6 +11,10 @@ on:
         description: Native kit draft tag
         required: true
         type: string
+      test_host_fix:
+        description: Test the current host-name renderer with the verified release RPMs
+        type: boolean
+        default: false
 permissions:
   contents: write # GitHub restricts draft release assets to collaborators with push access.
 jobs:
@@ -41,6 +45,13 @@ jobs:
           cat ambari-native-el7.tar.part-* | tar xf - -C kit
           (cd kit && sha256sum -c ../kit-manifest.sha256 && sha256sum --quiet -c SHA256SUMS)
           rm ambari-native-el7.tar.part-*
+      - name: Stage a test-only kit with the updated host-name renderer
+        if: ${{ inputs.test_host_fix }}
+        run: |
+          python3 tests/test_prepare_hosts.py
+          install -m 0644 ops/prepare-config.py kit/ops/prepare-config.py
+          (cd kit && find . -type f ! -path ./SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum SHA256SUMS) > kit-manifest.sha256
+          echo "Testing the host-name renderer at $GITHUB_SHA with the release RPMs"
       - name: Install through the documented non-root entry points
         env:
           FIELD_PROFILE: ${{ inputs.profile }}
