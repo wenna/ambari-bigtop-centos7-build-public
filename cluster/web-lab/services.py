@@ -259,6 +259,9 @@ def services(page, hosts, db_password, shot):
     result = page.locator('#deploy p[data-qa^="deploy-result-"]')
     result.wait_for(timeout=45 * 60 * 1000)
     if result.inner_text().strip() != "Successfully installed and started the services.":
+        if "RANGER" in SERVICES:
+            from extended_diagnostics import collect
+            collect(page)
         raise RuntimeError(f"Ambari installation ended with {result.inner_text().strip()}")
     shot("09-started")
     advance(page, "#deploy-summary")

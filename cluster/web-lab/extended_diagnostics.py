@@ -1,0 +1,41 @@
+"""Collect failed Ambari task identities and relevant daemon errors from the field lab."""
+import csv
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+def collect(page):
+    site = Path(os.environ["FIELD_SITE"])
+    cluster = json.loads((site / "web-install.json").read_text())["cluster_name"]
+    api = f"http://{os.environ['AMBARI_IP']}:8080/api/v1/clusters/{cluster}"
+    requests = page.request.get(api + "/requests?fields=Requests/id,Requests/request_status")
+    if requests.ok:
+        for item in requests.json()["items"]:
+            request_id = int(item["Requests"]["id"])
+            tasks = page.request.get(api + f"/requests/{request_id}/tasks",
+                                     params={"fields": "Tasks/id,Tasks/role,Tasks/status,Tasks/command,Tasks/host_name"})
+            if tasks.ok:
+                for row in tasks.json()["items"]:
+                    task = row["Tasks"]
+                    if task["status"] != "COMPLETED":
+                        print("Ambari task", request_id, *(task.get(k) for k in
+                              ("id", "role", "command", "host_name", "status")), flush=True)
+
+    with (site / "nodes.csv").open() as stream:
+        nodes = list(csv.DictReader(stream))
+    for node in nodes:
+        print("Extended daemon diagnostics", node["fqdn"], flush=True)
+        subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o",
+                        f"UserKnownHostsFile={site / 'known_hosts'}", "-i", str(site / "admin"),
+                        "siteadmin@" + node["address"], "sudo -n /bin/bash -s"], text=True, timeout=60, input=r"""
+ss -lnt | grep -E ':(50070|9870|8020|6080|8886)[[:space:]]' || true
+rpm -qa | grep -E '^(ranger_|phoenix-|ambari-infra-solr)' | sort
+find /var/log -maxdepth 5 -type f \( -iname '*namenode*.log' -o -iname '*namenode*.out' -o -iname 'xa_portal.log' -o -iname 'solr.log' \) -print0 |
+while IFS= read -r -d '' log; do
+  echo "$log"
+  grep -Ei 'fatal|error|exception|denied|no such|not found|caused by' "$log" |
+    grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!' | cut -c1-800 | tail -50
+done
+""")
