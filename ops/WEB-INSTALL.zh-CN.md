@@ -23,7 +23,9 @@
 
 逐项确认后点 **Next** 进入 **Configure Kerberos**。本次 **KDC hosts** 和 **Kadmin host** 均填 `yum.prod.example.internal`，**Realm name** 填 `PROD.EXAMPLE.INTERNAL`，**Admin principal** 填 `ambari/admin@PROD.EXAMPLE.INTERNAL`，**Admin password** 输入两遍。现场主机和域取自 `management.env` 的 `REPO_HOST`、`KRB_REALM`，口令取自现场目录的 `private/kdc-admin.password`。[配置页实测截图](web-kerberos-filled.png)
 
-点 **Next** 后进入 **Install and Test Kerberos Client**。本次页面随后提示 **Invalid KDC administrator credentials**，要求重新输入管理员主体和口令。出现该提示时，保留任务记录并核对凭据；此时集群启用尚未通过验收。[提示截图](web-kerberos-admin-session.png) · [原始操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048879742)
+展开 **Advanced kerberos-env**，在 **Kadmin Service Principal Name** 填 `kadmin/admin`。这是本套 MIT KDC 的管理服务主体，上面的 **Admin principal** 仍填现场管理员主体。复测时点 **Next**，通过 **Install and Test Kerberos Client**，在 **Configure Identities** 和 **Confirm Configuration** 核对主体与配置后逐页点 **Next**。[实填截图](web-kerberos-admin-service.png)
+
+**Stop Services** 显示服务均已停止后点 **Next**。**Kerberize Cluster** 完成了主体创建、keytab 创建和分发、配置更新，页面显示已启用 Kerberos。再点 **Next** 进入 **Start and Test Services**。本次第八步显示失败，日志记录了 ZooKeeper 服务检查失败，尚未验证安全集群业务访问。现场应保留失败任务及日志，修复后使用 **Retry** 再次检查。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [第八步结果](web-kerberos-test-failed.png) · [实测记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47240389792)
 
 ## HBase、Phoenix 和 Ranger 页面实测进度
 
@@ -38,4 +40,15 @@
 
 在同一页切换到 **Ranger** 标签（右边的数字是待校验项数）。数据库类型选 **POSTGRES**，关闭由 Ambari 创建数据库及用户的选项。数据库主机填 `management.env` 的 `PG_HOST`，库名和用户名均填 `ranger`，驱动填 `org.postgresql.Driver`。复制已通过测试的 Hive JDBC 地址，把端口后面的库名从 `/hive?` 改为 `/ranger?`，保留其余 TLS 参数。点 **Test Connection** 后实测显示 **Connection OK**。[Ranger 连接成功截图](web-extended-ranger-connection.png)
 
-随后经过 **Directories / Accounts**，到 **All Configurations** 时仍有六项校验提示，分别在 HDFS、YARN、Hive、HBase 各一项及 Ranger 两项。此次 **Next** 不可点击，扩展服务尚未提交安装。Phoenix SQL、Ranger 页面审计检索和整个集群启用 Kerberos 仍待验收。[配置校验截图](web-extended-validation.png) · [原始运行记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47084668343) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
+经过 **Directories / Accounts** 后，进入 **All Configurations**，按左侧服务切换到 **Advanced**。下列六个配置组各有一项同名必填字段 `xasecure.policymgr.clientssl.keystore.password`。展开对应组，按页面要求输入并确认该组客户端密钥库口令。本次隔离测试为每组生成独立口令；生产填对应密钥库的实际口令。[Ranger 两个配置组](web-extended-tagsync-ssl.png)
+
+| 服务 | 展开的配置组 |
+|---|---|
+| HDFS | Advanced ranger-hdfs-policymgr-ssl |
+| YARN | Advanced ranger-yarn-policymgr-ssl |
+| Hive | Advanced ranger-hive-policymgr-ssl |
+| HBase | Advanced ranger-hbase-policymgr-ssl |
+| Ranger | Advanced atlas-tagsync-ssl |
+| Ranger | Advanced ranger-tagsync-policymgr-ssl |
+
+校验提示清除后点 **Next**。在 **Review** 核对集群名、主机数、redhat7 仓库及角色分布，点 **Deploy** 提交。本次已进入 **Install, Start and Test**，三台主机均显示 **Failures encountered**。此时应打开失败任务并保留日志。Phoenix SQL 与 Ranger 页面审计检索仍待服务启动成功后验收。[提交前核对页](web-extended-review.png) · [安装结果](web-extended-install-failed.png) · [实测记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47239557196) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)

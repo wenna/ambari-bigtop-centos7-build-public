@@ -42,4 +42,4 @@ bash ops/install-management.sh "$s" install
 
 KDC 验票成功后，再在 Ambari 启用集群 Kerberos。现场参数为 MIT KDC、management.env 的 KRB_REALM、KDC 和管理地址 REPO_HOST，以及管理员 `ambari/admin@实际REALM`。管理员口令在 `$s/private/kdc-admin.password`。这部分页面验收尚待完成；单独取得票据只覆盖 KDC。
 
-含审计组件的[候选包](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-5d224da1de78aaa0115f)有五个分卷。解包后，Phoenix、Ranger、Infra Solr 服务端和客户端 RPM 在 `yum-staging/`；管理脚本将这个目录发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。Ranger 和 Phoenix 的页面验收进度见[实测步骤](WEB-INSTALL.zh-CN.md)。
+选择与本次验收记录相同标签的候选包，在同一发布页下载全部分卷和校验文件。解包后，Phoenix、Ranger、Infra Solr 服务端和客户端 RPM 在 `yum-staging/`；管理脚本将这个目录发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。Ranger 和 Phoenix 的页面验收进度见[实测步骤](WEB-INSTALL.zh-CN.md)。
