@@ -117,22 +117,27 @@ def verify_extended_configuration(page, shot):
         advanced = scope.locator('a[data-bs-toggle="tab"]').filter(has_text=re.compile("advanced", re.I))
         if advanced.count():
             advanced.first.click()
-        for header in scope.locator('.panel-heading:has([data-qa="error-badge"])').all():
-            if header.locator(".icon-angle-down").count():
-                header.click()
         for item in pending:
-            if item["service"] != service or item["key"] != "REPOSITORY_CONFIG_PASSWORD":
+            key = "xasecure.policymgr.clientssl.keystore.password"
+            if item["service"] != service or item["key"] != key:
                 continue
-            fields = scope.locator('input[type=password][data-qa="REPOSITORY_CONFIG_PASSWORD"]:visible')
-            if fields.count() != 2:
-                continue
-            secret = "R9!" + secrets.token_hex(18)
+            heading = scope.get_by_text(item["category"], exact=True)
+            panel = heading.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' panel ')][1]")
+            fields = panel.locator(f'input[type=password][data-qa="{key}"]:visible')
+            if not fields.count():
+                heading.click()
+            fields.first.wait_for()
+            path = Path(os.environ["FIELD_SITE"]) / "private" / ("lab-" + item["file"] + ".password")
+            if not path.exists():
+                with path.open("x") as stream:
+                    stream.write("R9!" + secrets.token_hex(18))
             try:
                 for field in fields.all():
-                    field.fill(secret)
+                    field.fill(path.read_text().strip())
                     field.press("Tab")
             except Exception:
-                raise RuntimeError(f"Unable to enter the {service} Ranger repository credential") from None
+                raise RuntimeError(f"Unable to enter the {item['file']} client keystore credential") from None
+            heading.scroll_into_view_if_needed()
         shot("07-validation-" + service)
     remaining = errors()
     if remaining:
