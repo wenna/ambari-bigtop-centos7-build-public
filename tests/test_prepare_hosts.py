@@ -23,6 +23,16 @@ class PrepareHosts(unittest.TestCase):
             with self.assertRaises(ValueError):
                 config.render("hosts", line, ["192.0.2.11 master.site.test"])
 
+    def test_node_precedes_colocated_service_aliases_for_reverse_dns(self):
+        record = "192.0.2.11 master.site.test"
+        aliases = "192.0.2.11 pg.site.test\n192.0.2.11 yum.site.test\n"
+        for old in (aliases, aliases + record + " master\n"):
+            output = config.render("hosts", old, [record])
+            names = [line.split()[1] for line in output.splitlines() if line.startswith("192.0.2.11 ")]
+            self.assertEqual(names[0], "master.site.test")
+            self.assertEqual(set(names), {"master.site.test", "pg.site.test", "yum.site.test"})
+            self.assertEqual(output, config.render("hosts", output, [record]))
+
     def test_replaces_only_stock_ntp_sources(self):
         old = ("# keep this\nserver 0.centos.pool.ntp.org iburst\n"
                "server ntp1.site.test key 42\nrtcsync\n")

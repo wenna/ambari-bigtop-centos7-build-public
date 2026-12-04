@@ -27,9 +27,11 @@ def render(kind, original, values):
         raise ValueError("Unclosed managed block")
     missing = list(values)
     kept = []
+    first_address_line = {}
     for line in outside:
         words = line.partition("#")[0].split()
         if kind == "hosts" and len(words) >= 2:
+            first = first_address_line.setdefault(words[0], len(kept))
             for record in values:
                 ip, name = record.split()
                 names = [n.lower().rstrip(".") for n in words[1:]]
@@ -38,6 +40,10 @@ def render(kind, original, values):
                         raise ValueError("Existing hosts entry conflicts with " + name)
                     if record in missing:
                         missing.remove(record)
+                        # gethostbyaddr uses the first name for this IP. Kerberos
+                        # clients must see the node FQDN, including on co-hosted nodes.
+                        if first < len(kept):
+                            kept[first], line = line.rstrip("\r\n") + "\n", kept[first]
         elif kind == "chrony" and words:
             if words[0] in ("include", "confdir", "sourcedir", "refclock", "local"):
                 raise ValueError("Site-managed chrony configuration needs operator review: " + words[0])
@@ -53,6 +59,12 @@ def render(kind, original, values):
                 else:
                     raise ValueError("Existing chrony source conflicts with site settings: " + source)
         kept.append(line)
+    if kind == "hosts" and missing:
+        # A co-hosted yum, database or NTP alias may have been added during bootstrap.
+        index = min(first_address_line.get(record.split()[0], len(kept)) for record in missing)
+        if index < len(kept):
+            kept.insert(index, u"\n".join([BEGIN] + missing + [END, ""]))
+            missing = []
     text = u"".join(kept)
     if missing:
         if text and not text.endswith("\n"):

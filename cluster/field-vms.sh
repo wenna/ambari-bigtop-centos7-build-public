@@ -128,6 +128,11 @@ df -h /
 ls /etc/yum.repos.d
 jps -l 2>/dev/null || true
 hostname; hostname -f; cat /etc/hosts
+getent hosts 192.168.199.11 || true
+for f in /var/lib/ambari-agent/tmp/zkSmoke.out /var/log/krb5kdc.log /var/log/zookeeper/*.log; do
+  [[ -f $f ]] || continue
+  grep -Ei 'sasl|gss|principal unknown|not found in Kerberos|server_not_found|preauth_failed|failed to find|mechanism level|loginexception|authfailed' "$f" | grep -Eiv 'password|secret|token' | cut -c1-650 | tail -18
+done
 find /var/log /tmp -maxdepth 5 -type f \( -iname '*hbase*log' -o -iname '*hbase*out' -o -iname '*regionserver*log' -o -iname '*master*log' \) -print0 | xargs -0r grep -hiE 'error|exception|denied|cannot|failed|unable|not found|no such|unresolved' | grep -Eiv 'password|secret|token|credential|PG!' | cut -c1-650 | sort -u | tail -50
 journalctl -k --no-pager | grep -Ei 'out of memory|killed process|avc:.*denied' | tail -15
 find /var/lib/ambari-agent/data -name 'errors-*.txt' -size +0 -print0 | xargs -0r grep -hiE 'error|exception|denied|cannot|failed|unable|not found|no such|mirror' | grep -Eiv 'password|secret|token|credential|PG!' | cut -c1-700 | sort -u | tail -70
