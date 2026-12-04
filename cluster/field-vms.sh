@@ -105,6 +105,7 @@ if [[ ${FIELD_PROFILE:-} == extended ]]; then
   scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/ranger.password" "$s/private/"
 fi
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
+wizard_status=0
 if [[ ${FIELD_PROFILE:-} == kerberos ]]; then
   # Verify the actual administrative service ticket and remote kadmind, not just the TGT.
   ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' <<'KDC'
@@ -138,12 +139,14 @@ journalctl -k --no-pager | grep -Ei 'out of memory|killed process|avc:.*denied' 
 find /var/lib/ambari-agent/data -name 'errors-*.txt' -size +0 -print0 | xargs -0r grep -hiE 'error|exception|denied|cannot|failed|unable|not found|no such|mirror' | grep -Eiv 'password|secret|token|credential|PG!' | cut -c1-700 | sort -u | tail -70
 FAILED
   done
-  exit 1
+  # On an extended deployment warning, still test both applications in this VM set.
+  [[ ${FIELD_PROFILE:-} == extended && -f web-evidence/09-install.png ]] || exit 1
+  wizard_status=1
 fi
 if [[ ${FIELD_PROFILE:-} == extended ]]; then
-  status=0
-  ssh "${opts[@]}" "$controller" 'bash -s' < cluster/web-lab/verify-phoenix.sh || status=1
-  /tmp/field-browser/bin/python cluster/web-lab/verify_ranger_audit.py || status=1
+  status=$wizard_status
+  timeout 300 ssh "${opts[@]}" "$controller" 'timeout 280 bash -s' < cluster/web-lab/verify-phoenix.sh || status=1
+  timeout 600 /tmp/field-browser/bin/python cluster/web-lab/verify_ranger_audit.py || status=1
   exit "$status"
 else
   ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh

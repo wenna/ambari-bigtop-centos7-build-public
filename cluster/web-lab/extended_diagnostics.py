@@ -2,6 +2,7 @@
 import csv
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 
@@ -22,6 +23,17 @@ def collect(page):
                     if task["status"] != "COMPLETED":
                         print("Ambari task", request_id, *(task.get(k) for k in
                               ("id", "role", "command", "host_name", "status")), flush=True)
+                    if task["status"] in {"FAILED", "TIMEDOUT", "HOLDING_FAILED"}:
+                        detail = page.request.get(api + f"/requests/{request_id}/tasks/{task['id']}",
+                                                  params={"fields": "Tasks/stderr,Tasks/stdout"})
+                        if detail.ok:
+                            details = detail.json()["Tasks"]
+                            for name in ("stderr", "stdout"):
+                                lines = [line[:700] for line in (details.get(name) or "").splitlines()
+                                         if re.search(r"error|exception|denied|no such|not found|caused by|fatal", line, re.I)
+                                         and not re.search(r"password|secret|passphrase|token|credential|authorization|PG!|R9!", line, re.I)]
+                                for line in dict.fromkeys(lines[:10] + lines[-10:]):
+                                    print("Task", task["id"], name, line, flush=True)
 
     with (site / "nodes.csv").open() as stream:
         nodes = list(csv.DictReader(stream))
@@ -36,6 +48,6 @@ find /var/log -maxdepth 5 -type f \( -iname '*namenode*.log' -o -iname '*namenod
 while IFS= read -r -d '' log; do
   echo "$log"
   grep -Ei 'fatal|error|exception|denied|no such|not found|caused by' "$log" |
-    grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!' | cut -c1-800 | tail -50
+    grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!' | cut -c1-800 | awk 'NR<=30 {print} {tail[NR%30]=$0} END {for(i=NR-29;i<=NR;i++) if(i>30) print tail[i%30]}'
 done
 """)
