@@ -5,14 +5,6 @@ umask 077
 api=http://localhost:8080/api/v1/clusters/prod
 client=(curl -fsS --globoff --netrc-file /etc/bigtop-deploy/ambari.netrc)
 "${client[@]}" "$api?fields=Clusters/security_type" | python3 -c 'import json,sys; v=json.load(sys.stdin)["Clusters"]["security_type"]; print("Cluster security:",v); sys.exit(v!="KERBEROS")'
-"${client[@]}" "$api/host_components?fields=HostRoles/state,HostRoles/desired_state" | python3 -c '
-import json,sys
-roles=[r["HostRoles"] for r in json.load(sys.stdin)["items"]]
-required={"NAMENODE","DATANODE","RESOURCEMANAGER","NODEMANAGER","ZOOKEEPER_SERVER","HIVE_SERVER"}
-started={r["component_name"] for r in roles if r["state"]=="STARTED"}
-bad=[(r["host_name"],r["component_name"],r["state"],r["desired_state"]) for r in roles if r["state"] != r["desired_state"] or (r["component_name"] in required and r["state"]!="STARTED")]
-print("Host components:",len(roles),"mismatches:",bad)
-sys.exit(not required.issubset(started) or bool(bad))'
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export KRB5CCNAME=FILE:$tmp/ticket
@@ -33,3 +25,11 @@ kinit -kt "$tmp/client.keytab" "$principal"
 klist
 "$hdfs" dfs -ls / > "$tmp/with-ticket"
 echo "HDFS accepted the authenticated read after rejecting the ticketless client."
+"${client[@]}" "$api/host_components?fields=HostRoles/state,HostRoles/desired_state" | python3 -c '
+import json,sys
+roles=[r["HostRoles"] for r in json.load(sys.stdin)["items"]]
+required={"NAMENODE","DATANODE","RESOURCEMANAGER","NODEMANAGER","ZOOKEEPER_SERVER","HIVE_SERVER"}
+started={r["component_name"] for r in roles if r["state"]=="STARTED"}
+bad=[(r["host_name"],r["component_name"],r["state"],r["desired_state"]) for r in roles if r["state"] != r["desired_state"] or (r["component_name"] in required and r["state"]!="STARTED")]
+print("Host components:",len(roles),"mismatches:",bad)
+sys.exit(not required.issubset(started) or bool(bad))'

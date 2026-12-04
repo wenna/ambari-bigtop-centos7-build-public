@@ -140,7 +140,11 @@ find /var/lib/ambari-agent/data -name 'errors-*.txt' -size +0 -print0 | xargs -0
 FAILED
   done
   # On an extended deployment warning, still test both applications in this VM set.
-  [[ ${FIELD_PROFILE:-} == extended && -f web-evidence/09-install.png ]] || exit 1
+  if [[ ${FIELD_PROFILE:-} == extended ]]; then
+    [[ -f web-evidence/09-install.png ]] || exit 1
+  else
+    [[ -f web-evidence/k07-COMPLETED.png ]] || exit 1
+  fi
   wizard_status=1
 fi
 if [[ ${FIELD_PROFILE:-} == extended ]]; then
@@ -150,4 +154,5 @@ if [[ ${FIELD_PROFILE:-} == extended ]]; then
   exit "$status"
 else
   ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh
+  exit "$wizard_status"
 fi

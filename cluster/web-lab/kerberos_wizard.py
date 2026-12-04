@@ -1,7 +1,35 @@
 """Exercise the existing MIT KDC flow and capture only observed milestones."""
 from pathlib import Path
 import re
+import json
 from playwright.sync_api import expect
+
+
+def failed_tasks(page, base, site, password):
+    cluster = json.loads((Path(site) / "web-install.json").read_text())["cluster_name"]
+    api = base + "/api/v1/clusters/" + cluster
+    response = page.request.get(api + "/requests", params={"fields": "Requests/request_status"})
+    if not response.ok:
+        raise RuntimeError(f"Could not list Ambari requests: HTTP {response.status}")
+    for request in response.json()["items"]:
+        item = request["Requests"]
+        if item["request_status"] not in ("FAILED", "TIMEDOUT", "ABORTED"):
+            continue
+        url = api + "/requests/" + str(item["id"]) + "/tasks"
+        tasks = page.request.get(url, params={"fields": "Tasks/status,Tasks/role,Tasks/command"}).json()["items"]
+        for task in tasks:
+            row = task["Tasks"]
+            if row["status"] not in ("FAILED", "TIMEDOUT", "ABORTED"):
+                continue
+            print("Ambari failure", item["id"], row["id"], row["role"], row["command"], row["status"], flush=True)
+            if row["status"] == "ABORTED":
+                continue
+            detail = page.request.get(url + "/" + str(row["id"]), params={"fields":"Tasks/stderr,Tasks/stdout"}).json()["Tasks"]
+            log = (detail.get("stdout") or "") + "\n" + (detail.get("stderr") or "")
+            lines = [line.replace(password, "[redacted]")[:480] for line in log.splitlines()
+                     if re.search(r"exception|error|fail|timed?\s*out|denied|refused|not found", line, re.I)
+                     and not re.search(r"password|secret|token|keytab|credential|PG!|\b[0-9a-f]{32,}\b|\bexport\b", line, re.I)]
+            print("\n".join(lines[-15:]), flush=True)
 
 
 def enable(page, base, site, shot):
@@ -75,6 +103,7 @@ def enable(page, base, site, shot):
             status = page.evaluate(status_expr, step)
             shot(f"k{step:02d}-{status}")
             if status != "COMPLETED":
+                failed_tasks(page, base, site, password)
                 raise RuntimeError(f"Kerberos wizard step {step} ended with {status}")
             button = page.locator('.modal:visible .wizard-footer button:visible').filter(
                 has_text=re.compile("Complete" if step == 8 else "Next", re.I))
