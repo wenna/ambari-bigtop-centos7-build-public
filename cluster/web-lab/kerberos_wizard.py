@@ -65,10 +65,23 @@ def enable(page, base, site, shot):
     page.get_by_text("Advanced kerberos-env", exact=True).click()
     shot("k02-configure")
     for step in range(2, 9):
+        page.wait_for_url(f"**/enable/step{step}", timeout=90000)
         button = page.locator(f"#submit-kerberos-step{step}")
-        if step >= 6 and not button.count():
-            button = page.locator(".wizard-footer [data-qa=wizard-next]:visible").last
+        if step >= 6:
+            status_expr = "(n) => require('app').router.get('kerberosWizardStep' + n + 'Controller.status')"
+            page.wait_for_function(
+                "(n) => ['COMPLETED','FAILED'].includes((" + status_expr + ")(n))",
+                arg=step, timeout=1200000)
+            status = page.evaluate(status_expr, step)
+            shot(f"k{step:02d}-{status}")
+            if status != "COMPLETED":
+                raise RuntimeError(f"Kerberos wizard step {step} ended with {status}")
+            button = page.locator('.modal:visible .wizard-footer button:visible').filter(
+                has_text=re.compile("Complete" if step == 8 else "Next", re.I))
         expect(button).to_be_enabled(timeout=360000)
         button.click()
-        page.wait_for_timeout(1200)
+        if step < 8:
+            page.wait_for_url(f"**/enable/step{step+1}", timeout=90000)
+        else:
+            page.wait_for_function("() => !location.hash.includes('/kerberos/enable/step')", timeout=90000)
         shot(f"k{step:02d}-submitted")
