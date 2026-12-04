@@ -1,5 +1,7 @@
+import os
+
 from resource_management.libraries.script.script import Script
-from resource_management.core.resources.system import Execute
+from resource_management.core.exceptions import Fail
 
 
 class PhoenixClient(Script):
@@ -8,7 +10,9 @@ class PhoenixClient(Script):
         self.configure(env)
 
     def configure(self, env):
-        Execute(["/usr/bin/test", "-r", "/usr/lib/phoenix/phoenix-client.jar"])
+        jar = "/usr/lib/phoenix/phoenix-client.jar"
+        if not (os.path.isfile(jar) and os.access(jar, os.R_OK)):
+            raise Fail("Phoenix client JAR is missing or unreadable: " + jar)
 
 
 if __name__ == "__main__":
