@@ -2,9 +2,13 @@
 
 ## 通过 Ambari 安装 BIGTOP
 
+页面安装请从[控制机准备和 Ambari 安装](ops/QUICKSTART.zh-CN.md)开始，再按[向导实测步骤](ops/WEB-INSTALL.zh-CN.md)操作。当前候选标签为 `el7-ambari-native-rc-47278297876`。下载同一发布中的五个分卷、`SHA256SUMS` 和 `kit-manifest.sha256`。控制机可与 CentOS 7.9 集群节点共用；现场填写 `management.env`、`nodes.csv`，主从角色和数据目录在向导中选择。扩展服务与 Kerberos 的整套生产验收仍在进行。[下载候选包和离线手册](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-e7a471f621785e1d9c23)
+
+### 早期七服务版本
+
 在 CentOS 7.9 x86_64 新建集群上，先部署 Ambari Server 和 Agent，再由 Ambari 安装并管理 BIGTOP 服务。[离线运维包（草稿）](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-fd5f6235b2f548e4ab24) · [原生安装手册](ops/AMBARI.zh-CN.md)。[三节点完整验收](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/44569426175)通过全部七项服务检查、NameNode 和 ResourceManager 主备切换、HDFS 读写、WordCount、Hive on Tez 和 Spark on YARN。现场的容量和容灾目标需要在目标环境验证。
 
-## 可变节点数的离线运维包（systemd 管理数据服务）
+## 历史版本（systemd 管理数据服务）
 
 面向新建 CentOS Linux 7.9.2009 x86_64 集群。每台服务器在清单中指定角色和机架，可按节点覆盖磁盘、内存与 vCore。当前草稿为 [el7-operations-44467569272](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-551c6355d1c8078330b1)。使用有草稿访问权的 GitHub 账号下载：
 
@@ -75,6 +79,14 @@ BUILD_EXTRA=zookeeper bash scripts/build-foundation.sh
 使用单独的干净工作目录构建 Hadoop、Hive、Tez 或 Spark 时，将 BUILD_EXTRA 改为相应的小写名称。Bigtop 产物在 upstream/bigtop/output，Ambari 产物在 Server 和 Agent 模块的 target/rpm 下。输出以实际运行记录和 SHA-256 清单为准。Actions 由维护者手动触发，使用标准 Ubuntu 运行器。上传到 Release 的包保留为待验收草稿。
 
 ## 准备内部 yum 仓库
+
+### 扩展组件二次编译
+
+修改 HBase、Phoenix 或 Ranger 时，在 `.github/workflows/build-compute.yml` 中运行相应的 `component`，使用固定 Bigtop 源码和 EL7 构建容器。Phoenix 与 Ranger 的构建产物为 `el7-rpms-组件名`，内含 RPM 和 SHA256SUMS。Infra Solr 服务端和客户端使用 `.github/workflows/infra-solr.yml`，源码提交、Solr 8.11.2 压缩包摘要和 Maven 参数在 `scripts/build-infra-solr.sh`。
+
+替换交付中的组件时，在 `cluster/security-rpms.sh` 更新对应的 Phoenix、Ranger 或 Infra Solr 构建编号并核对所选 RPM 文件名。HBase 的来源与三个 RPM 的摘要见 `cluster/native-runtime.sh` 和 `manifests/ats-hbase.sha256`。确认版本清单后运行 `.github/workflows/package-native.yml` 生成新的本地 yum 源和分卷。只改 Ambari 安装脚本时直接重新组包，沿用已校验 RPM。
+
+### 下载独立组件
 
 每个草稿的资产下载到单独目录，保留二进制包、源码 RPM 和校验清单。使用有权读取草稿的 GitHub 账号。例如：
 
