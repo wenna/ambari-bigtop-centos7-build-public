@@ -5,7 +5,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 test -r /etc/hbase/conf/hbase-site.xml
-test -r /usr/lib/phoenix/phoenix-client.jar
+client=/usr/lib/phoenix/phoenix-client-hbase-2.4-5.1.3.jar
+test -r "$client"
 cat > PhoenixRoundTrip.java <<'JAVA'
 import java.sql.*;
 
@@ -34,8 +35,4 @@ public class PhoenixRoundTrip {
 JAVA
 /opt/jdk17/bin/javac --release 8 PhoenixRoundTrip.java
 export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk
-hbase=/usr/bigtop/3.3.0/usr/lib/hbase/bin/hbase
-test -x "$hbase"
-client_classpath=$("$hbase" classpath)
-test -n "$client_classpath"
-"$JAVA_HOME/bin/java" -Xmx384m -cp ".:/etc/hbase/conf:/etc/hadoop/conf:/usr/lib/phoenix/phoenix-client.jar:$client_classpath" PhoenixRoundTrip
+"$JAVA_HOME/bin/java" -Xmx384m -cp ".:/etc/hbase/conf:/etc/hadoop/conf:$client" PhoenixRoundTrip
