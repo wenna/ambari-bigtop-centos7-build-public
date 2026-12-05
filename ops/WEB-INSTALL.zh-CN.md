@@ -25,7 +25,7 @@
 
 展开 **Advanced kerberos-env**，在 **Kadmin Service Principal Name** 填 `kadmin/admin`。这是本套 MIT KDC 的管理服务主体，上面的 **Admin principal** 仍填现场管理员主体。复测时点 **Next**，通过 **Install and Test Kerberos Client**，在 **Configure Identities** 和 **Confirm Configuration** 核对主体与配置后逐页点 **Next**。[实填截图](web-kerberos-admin-service.png)
 
-**Stop Services** 显示服务均已停止后点 **Next**。**Kerberize Cluster** 完成了主体创建、keytab 创建和分发、配置更新，页面显示已启用 Kerberos。再点 **Next** 进入 **Start and Test Services**。第八步复验仍显示失败。ZooKeeper 已记录 `ambari-qa-prod`、Hive 和 ResourceManager 主体的 SASL 认证成功，安全集群的服务检查与 HDFS 票据访问仍待通过。现场应打开失败任务并保留日志，修复后点 **Retry** 再次检查。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [前次第八步截图](web-kerberos-test-failed.png) · [本次复验日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47279775660)
+**Stop Services** 显示服务均已停止后点 **Next**。**Kerberize Cluster** 完成了主体创建、keytab 创建和分发、配置更新，页面显示已启用 Kerberos。再点 **Next** 进入 **Start and Test Services**。第八步复验仍显示失败。ZooKeeper 已记录 `ambari-qa-prod`、Hive 和 ResourceManager 主体的 SASL 认证成功，后续三节点复验中，Ambari 返回集群安全类型 `KERBEROS`。在同一客户端，无票据时 HDFS 拒绝访问；测试用户通过 keytab 取得本域票据后，`hdfs dfs -ls /` 成功。向导第八步总体服务检查仍未通过。现场应打开失败任务并保留日志，修复后点 **Retry** 再次检查。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [前次第八步截图](web-kerberos-test-failed.png) · [本次复验日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47279775660) · [安全 HDFS 验收日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47356098969)
 
 ## HBase、Phoenix 和 Ranger 页面实测进度
 
