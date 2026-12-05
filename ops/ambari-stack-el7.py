@@ -69,6 +69,28 @@ def changes(root, extended=False):
         yield dest, original, result, backup
 
 
+def restore_nm_recovery_dir(source):
+    # The security-transition hook clears the old state *after* normal configuration.
+    # Recreate its parent so LevelDB can initialize yarn-nm-state at the next start.
+    cleanup = b'''    if params.yarn_nodemanager_recovery_dir:
+      Directory(
+        InlineTemplate(params.yarn_nodemanager_recovery_dir).get_content(),
+        action="delete",
+      )'''
+    restore = b'''
+      Directory(
+        InlineTemplate(params.yarn_nodemanager_recovery_dir).get_content(),
+        owner=params.yarn_user,
+        group=params.user_group,
+        create_parents=True,
+        mode=0o755,
+        cd_access="a",
+      )'''
+    if source.count(cleanup) != 1:
+        raise ValueError('Unexpected NodeManager security transition')
+    return source.replace(cleanup, cleanup + restore)
+
+
 def apply(root):
     kit = Path(__file__).resolve().parents[1]
     extended = (kit / 'manifests/security-rpms.sha256').is_file()
@@ -110,6 +132,13 @@ def apply(root):
     replacement = (b'    if params.has_ats and str(params.config["configurations"]["yarn-site"].get('
                    b'"yarn.timeline-service.enabled", "true")).lower() == "true":\n      Logger.info(')
     updated = original.replace(guard, replacement)
+    if path.read_bytes() not in (original, updated):
+        raise ValueError('Existing site changes in ' + str(path))
+    updates.append((path, original, updated, backup))
+    path = root / '3.2.0/services/YARN/package/scripts/yarn.py'
+    backup = path.with_name('yarn.py.original-el7')
+    original = backup.read_bytes() if backup.exists() else path.read_bytes()
+    updated = restore_nm_recovery_dir(original)
     if path.read_bytes() not in (original, updated):
         raise ValueError('Existing site changes in ' + str(path))
     updates.append((path, original, updated, backup))
