@@ -33,4 +33,9 @@ public class PhoenixRoundTrip {
 }
 JAVA
 /opt/jdk17/bin/javac --release 8 PhoenixRoundTrip.java
-/usr/lib/jvm/java-1.8.0-openjdk/bin/java -Xmx384m -cp ".:/etc/hbase/conf:/etc/hadoop/conf:/usr/lib/phoenix/phoenix-client.jar" PhoenixRoundTrip
+export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk
+hbase=/usr/bigtop/3.3.0/usr/lib/hbase/bin/hbase
+test -x "$hbase"
+client_classpath=$("$hbase" classpath)
+test -n "$client_classpath"
+"$JAVA_HOME/bin/java" -Xmx384m -cp ".:/etc/hbase/conf:/etc/hadoop/conf:/usr/lib/phoenix/phoenix-client.jar:$client_classpath" PhoenixRoundTrip

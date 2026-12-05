@@ -17,7 +17,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def api(url, credentials=None, method="GET", body=None):
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "*/*" if "/api/v1/clusters/" in url else "application/json"}
     if credentials:
         token = base64.b64encode(":".join(credentials).encode()).decode()
         headers["Authorization"] = "Basic " + token
