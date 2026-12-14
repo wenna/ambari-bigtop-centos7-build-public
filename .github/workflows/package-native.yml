@@ -37,6 +37,8 @@ jobs:
           sha256sum -c manifests/runtime-44273252473.sha256
           tar xf el7-runtime.tar && rm el7-runtime.tar
           sha256sum --quiet -c manifests/runtime-SHA256SUMS
+          sudo apt-get -qq update
+          sudo apt-get -qy install --no-install-recommends rpm
           bash cluster/security-rpms.sh
           bash cluster/native-runtime.sh
           bash cluster/controller-repo.sh
@@ -53,5 +55,5 @@ jobs:
           (cd kit && sha256sum SHA256SUMS) > kit-manifest.sha256
           tar cf - -C kit . | split -b 950M -d -a 2 - delivery/ambari-native-el7.tar.part-
           (cd delivery && sha256sum *.part-* > SHA256SUMS && sha256sum -c SHA256SUMS)
-          cat delivery/*.part-* | python3 scripts/check-operations-stream.py 287 73
+          cat delivery/*.part-* | python3 scripts/check-operations-stream.py 287 74
           gh release create "el7-ambari-native-rc-$GITHUB_RUN_ID" --draft --target "$GITHUB_SHA" --title 'CentOS 7.9 x86_64 · Ambari Web 安装候选包，含 Phoenix、Ranger、Infra Solr 与 MIT KDC' --notes '下载所有分卷并核对 SHA256SUMS。解压 ambari-web-guide.zip，从 ops/QUICKSTART.zh-CN.md 开始。普通管理员执行脚本，由脚本非交互提权。WEB-INSTALL.zh-CN.md 含七项服务的实际操作截图。Infra Solr 服务端和客户端已纳入应用源。Ranger 页面审计检索、Phoenix SQL 和 Kerberos 全集群联调需单独验收。' delivery/* kit-manifest.sha256 kit/INSTALL.zh-CN.md kit/ops/WEB-INSTALL.zh-CN.md kit/ops/web-*.png kit/DEPENDENCIES.zh-CN.md kit/manifests/runtime-versions.tsv kit/manifests/application-rpm-requires.txt kit/manifests/ats-hbase.sha256 kit/ops/FIELD-SETUP.zh-CN.md kit/ops/access.env.example kit/ops/site.env.example kit/ops/web-install.example.json kit/ops/SITE-ACCEPTANCE.zh-CN.md field-examples-10.zip ambari-web-guide.zip

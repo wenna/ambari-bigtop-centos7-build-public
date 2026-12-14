@@ -21,3 +21,5 @@
 共节点控制机候选包另含 controller-repo/，其签名 EL7 RPM 提供 Nginx、Docker Engine、MIT Kerberos 服务端/客户端及依赖。交付清单以各 RPM 文件名和校验值为准。三节点实测的 krb5-server、krb5-workstation 和 krb5-libs 版本均为 1.15.1-55.el7_9.x86_64。
 
 候选包 `el7-ambari-native-rc-47016100391` 在上述 63 个应用 RPM 上增加 10 个，共 73 个。新增包为 Phoenix 5.1.3、Ranger 2.4.0 Admin/Usersync/Tagsync 和 HBase/HDFS/Hive/YARN 四个插件、Ambari Infra Solr 服务端及客户端。两个 Infra RPM 的版本均为 3.0.0.0-SNAPSHOT，内含 Solr 8.11.2；构建脚本固定了上游提交及 Solr 压缩包摘要。精确文件名、SHA-256 与依赖见 `manifests/security-rpms.sha256` 和 `manifests/application-rpm-requires.txt`。[分卷核验日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47016100391) · [Infra Solr 构建日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47010927543)
+
+本版在上述 73 个应用 RPM 外增加 `ranger_3_3_0-jackson-1.9.13-1.el7.noarch.rpm`，共 74 个。Ambari 随 HDFS、YARN、Hive 和 HBase 的 Ranger 插件安装该包，补齐插件私有目录中的 Jackson 1.9.13 依赖。HBase 插件已有的 JAX-RS 文件由原 RPM 管理。四个 JAR 的 SHA-256 见 `manifests/ranger-jackson.sha256`。安装现场使用随包 yum 源。

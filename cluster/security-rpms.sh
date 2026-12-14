@@ -18,6 +18,19 @@ for item in phoenix:46909812991 ranger:46915024089 infra-solr:47010927543; do
   fi
   (cd "$dir"; sha256sum --quiet -c SHA256SUMS)
 done
+# Ranger 2.4 loads its policy client through a private classloader. The stock
+# HDFS plugin has no JacksonJsonProvider, so the NameNode exits during startup.
+mkdir -p "$tmp/rpmbuild/SOURCES"
+while read -r hash file; do
+  artifact=${file%-1.9.13.jar}
+  curl -fsSL --retry 4 --retry-all-errors --max-time 120 \
+    "https://repo.maven.apache.org/maven2/org/codehaus/jackson/$artifact/1.9.13/$file" \
+    -o "$tmp/rpmbuild/SOURCES/$file"
+done < manifests/ranger-jackson.sha256
+manifest=$PWD/manifests/ranger-jackson.sha256
+(cd "$tmp/rpmbuild/SOURCES" && sha256sum -c "$manifest")
+rpmbuild -bb --define "_topdir $tmp/rpmbuild" --define '_binary_payload w6.gzdio' scripts/ranger-jackson.spec
+cp "$tmp"/rpmbuild/RPMS/noarch/ranger_3_3_0-jackson-*.rpm yum-staging/
 cp "$tmp"/phoenix/phoenix-5.1.3-1.el7.noarch.rpm yum-staging/
 for name in ambari-infra-solr ambari-infra-solr-client; do
   cp "$tmp/infra-solr/$name-3.0.0.0-SNAPSHOT.noarch.rpm" yum-staging/

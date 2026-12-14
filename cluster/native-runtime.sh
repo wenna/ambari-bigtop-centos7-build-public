@@ -12,6 +12,10 @@ centos=centos@sha256:be65f488b7764ad3638f236b7b515b3678369a5124c47b8d32916d64874
 docker run --rm -i --network none -v "$PWD:/project" -v "$PWD/yum-staging:/repo:ro" -v "$PWD/runtime-repo:/runtime" "$centos" bash -se <<'SH'
 set -o pipefail
 bash /project/cluster/install-offline.sh createrepo >/dev/null
+if [[ -f /project/manifests/security-rpms.sha256 ]]; then
+  # Verify that EL7 rpm accepts the supplemental RPM alongside the original plugins.
+  rpm -U --test --nodeps /repo/ranger_3_3_0-{jackson,hdfs-plugin,yarn-plugin,hive-plugin,hbase-plugin}-*.rpm
+fi
 for f in /project/native-extras/*.x86_64.rpm; do rpmkeys -Kv "$f" | grep -Ei 'RSA/.*Signature.*: OK$'; cp -n "$f" /runtime/Packages/; done
 createrepo -q --update /runtime
 cd /project

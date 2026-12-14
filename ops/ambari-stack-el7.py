@@ -28,6 +28,8 @@ def changes(root, extended=False):
         packages['HBASE'] = ['hbase_@', 'hbase_@-master', 'hbase_@-regionserver', 'phoenix', 'ranger_@-hbase-plugin']
         for service, plugin in [('HDFS','hdfs'), ('YARN','yarn'), ('HIVE','hive')]:
             packages[service] = packages[service] + ['ranger_@-' + plugin + '-plugin']
+        for service in ('HDFS', 'YARN', 'HIVE', 'HBASE'):
+            packages[service] = packages[service] + ['ranger_@-jackson']
     for service in ('HDFS', 'YARN', 'HIVE', 'ZOOKEEPER') + (('HBASE',) if extended else ()):
         name = Path('services') / service / 'metainfo.xml'
         src = root / '3.2.0' / name
