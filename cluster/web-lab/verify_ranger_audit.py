@@ -85,7 +85,10 @@ test -x "$hdfs"
     try:
         ssh(create, privileged=True)
         refused = ssh(read, check=False)
-        if refused.returncode == 0 or not re.search("AccessControlException|Permission denied", refused.stderr):
+        denial = next((line for line in refused.stderr.splitlines() if line.startswith("cat: ") and
+                       ("Permission denied" in line or "AccessControlException" in line)), "")
+        if (refused.returncode in (0, 126, 127, 255) or resource not in denial
+                or not re.search(r"\bsiteadmin\b", denial)):
             raise RuntimeError("Expected HDFS permission denial before creating the test policy")
         policy = api(policy_url, auth, "POST", {
             "service": service, "name": "el7-field-" + token, "isEnabled": True, "isAuditEnabled": True,
@@ -172,7 +175,7 @@ test -x "$hdfs"
             raise RuntimeError(f"Expected one matching Solr audit event, found {len(hits)}")
         collection, doc = hits[0]
         expected = {"id": event_id, "reqUser": "siteadmin", "resource": resource,
-                    "access": "read", "repo": service, "result": 1}
+                    "access": "read", "repo": service, "result": 1, "policy": policy_id}
         if any(doc.get(key) != value for key, value in expected.items()) or not doc.get("evtTime"):
             raise RuntimeError("Solr did not independently confirm the Ranger audit event")
         report = {"solr_collection": collection, "solr": {k: doc[k] for k in (*expected, "evtTime")},

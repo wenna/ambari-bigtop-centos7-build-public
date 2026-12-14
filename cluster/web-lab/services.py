@@ -125,6 +125,11 @@ def verify_extended_configuration(page, shot):
             panel = heading.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' panel ')][1]")
             fields = panel.locator(f'input[type=password][data-qa="{key}"]:visible')
             if not fields.count():
+                # Ambari animates the preceding panel and scrolls the tab independently.
+                # Center this category in both scroll containers before the real click.
+                heading.wait_for(state="visible")
+                heading.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+                expect(heading).to_be_in_viewport()
                 heading.click()
             fields.first.wait_for()
             path = Path(os.environ["FIELD_SITE"]) / "private" / ("lab-" + item["file"] + ".password")
@@ -137,7 +142,6 @@ def verify_extended_configuration(page, shot):
                     field.press("Tab")
             except Exception:
                 raise RuntimeError(f"Unable to enter the {item['file']} client keystore credential") from None
-            heading.scroll_into_view_if_needed()
         shot("07-validation-" + service)
     remaining = errors()
     if remaining:
