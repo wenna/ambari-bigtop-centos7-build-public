@@ -111,6 +111,7 @@ def enable(page, base, site, shot):
         button.click()
         if step < 8:
             page.wait_for_url(f"**/enable/step{step+1}", timeout=90000)
+            shot(f"k{step:02d}-submitted")
         else:
-            page.wait_for_function("() => !location.hash.includes('/kerberos/enable/step')", timeout=90000)
-        shot(f"k{step:02d}-submitted")
+            # Complete reloads the document. The step result was captured before clicking.
+            page.wait_for_url("**/#/main/admin/kerberos", timeout=90000)

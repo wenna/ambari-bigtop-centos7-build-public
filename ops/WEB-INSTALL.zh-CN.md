@@ -19,13 +19,15 @@
 
 三节点测试中，左侧 **Cluster Admin → Kerberos** 显示 Kerberos 已禁用。点击 **Enable Kerberos** 后出现警告：启用或停用会删除 YARN 的本地目录和日志目录，并格式化 ResourceManager 状态。生产有运行中的作业时应先取消，安排维护窗口、排空作业并确认恢复方案。[实际警告截图](web-kerberos-yarn-warning.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/46919451421)
 
-在无业务作业的测试集群点 **Proceed Anyway** 后，Get Started 页选中了 **Existing MIT KDC**。即使 KDC 是本次现场新建的，到这一步它已经运行。页面要求确认三项条件：各节点能访问 KDC 和管理服务、已备好 KDC 管理凭据、Ambari 与所有节点的 Java 已具备所需加密支持。截图中三项均未勾选，**Next** 不可点击。此记录到此为止。[页面截图](web-kerberos-existing-mit.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47008338926)
+在无业务作业的测试集群点 **Proceed Anyway** 后，Get Started 页选中了 **Existing MIT KDC**。即使 KDC 是本次现场新建的，到这一步它已经运行。页面要求确认三项条件：各节点能访问 KDC 和管理服务、已备好 KDC 管理凭据、Ambari 与所有节点的 Java 已具备所需加密支持。核实并勾选三项后才能点 **Next**。[页面截图](web-kerberos-existing-mit.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47008338926)
 
 逐项确认后点 **Next** 进入 **Configure Kerberos**。本次 **KDC hosts** 和 **Kadmin host** 均填 `yum.prod.example.internal`，**Realm name** 填 `PROD.EXAMPLE.INTERNAL`，**Admin principal** 填 `ambari/admin@PROD.EXAMPLE.INTERNAL`，**Admin password** 输入两遍。现场主机和域取自 `management.env` 的 `REPO_HOST`、`KRB_REALM`，口令取自现场目录的 `private/kdc-admin.password`。[配置页实测截图](web-kerberos-filled.png)
 
 展开 **Advanced kerberos-env**，在 **Kadmin Service Principal Name** 填 `kadmin/admin`。这是本套 MIT KDC 的管理服务主体，上面的 **Admin principal** 仍填现场管理员主体。复测时点 **Next**，通过 **Install and Test Kerberos Client**，在 **Configure Identities** 和 **Confirm Configuration** 核对主体与配置后逐页点 **Next**。[实填截图](web-kerberos-admin-service.png)
 
-**Stop Services** 显示服务均已停止后点 **Next**。**Kerberize Cluster** 完成了主体创建、keytab 创建和分发、配置更新，页面显示已启用 Kerberos。再点 **Next** 进入 **Start and Test Services**。第八步复验仍显示失败。ZooKeeper 已记录 `ambari-qa-prod`、Hive 和 ResourceManager 主体的 SASL 认证成功，后续三节点复验中，Ambari 返回集群安全类型 `KERBEROS`。在同一客户端，无票据时 HDFS 拒绝访问；测试用户通过 keytab 取得本域票据后，`hdfs dfs -ls /` 成功。向导第八步总体服务检查仍未通过。现场应打开失败任务并保留日志，修复后点 **Retry** 再次检查。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [前次第八步截图](web-kerberos-test-failed.png) · [本次复验日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47279775660) · [安全 HDFS 验收日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47356098969)
+**Stop Services** 显示服务均已停止后点 **Next**。等 **Kerberize Cluster** 完成主体和 keytab 创建、分发及配置更新，再点 **Next**。在第 8 步 **Start and Test Services** 看到绿色提示 **Services have been successfully tested with kerberos environment.** 后，点击 **Complete**。如显示失败，先打开失败任务保留日志，排除原因后点 **Retry**。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [第 8 步成功截图](web-kerberos-completed.png)
+
+三台 CentOS 7.9 虚机使用候选包 `el7-ambari-native-rc-47485732805` 完成七项基础服务的 Kerberos 向导。Ambari 返回 `KERBEROS`，47 个组件实例均达到预期状态。同一客户端无票据时 HDFS 拒绝访问，测试用户用 keytab 取得票据后执行 `hdfs dfs -ls /` 成功。此次工作流因点击 Complete 后网页重载与额外截图冲突而标红。[本次运行记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49244363905)
 
 ## HBase、Phoenix 和 Ranger 页面实测进度
 
