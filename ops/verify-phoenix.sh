@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
-# Runs as the ordinary site administrator on an installed disposable client node.
+# 由普通管理员在装有 Phoenix Client 的节点执行，首次初始化使用 HBase 服务身份。
 set -euo pipefail
+(( EUID > 0 ))
+account=${1:-hbase}
+[[ $account =~ ^[a-z_][a-z0-9_-]*$ && $(id -u "$account") -gt 0 ]]
+{
+  declare -p account
+  cat <<'ADMIN'
+set -eu
+exec runuser -u "$account" -- /bin/bash -s <<'CLIENT'
+set -euo pipefail
+(( EUID > 0 ))
+umask 077
+cd /tmp
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
@@ -36,3 +48,6 @@ JAVA
 /opt/jdk17/bin/javac --release 8 PhoenixRoundTrip.java
 export JAVA_HOME=/usr/lib/jvm/java-1.8.0-openjdk
 "$JAVA_HOME/bin/java" -Xmx384m -cp ".:/etc/hbase/conf:/etc/hadoop/conf:$client" PhoenixRoundTrip
+CLIENT
+ADMIN
+} | sudo -n /bin/bash -s

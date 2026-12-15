@@ -104,6 +104,7 @@ test -x "$hdfs"
             time.sleep(5)
         else:
             raise RuntimeError("The ordinary SSH account could not read the file using the Ranger policy")
+        print(f"Ranger policy {policy_id} allowed siteadmin to read {resource} in {service}", flush=True)
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("google-chrome"),
@@ -133,22 +134,36 @@ test -x "$hdfs"
                     raise RuntimeError(f"Ranger returned HTTP {response.status} for the access audit")
                 if resource not in parse_qs(urlsplit(response.url).query).get("resourcePath", []):
                     raise RuntimeError("The audit request did not apply the visible Resource Name filter")
-                for item in response.json()["vXAccessAudits"]:
+                events = response.json()["vXAccessAudits"]
+                for item in events:
+                    # Ranger HDFS stores the operation in accessType and the permission in action.
                     if (item.get("requestUser") == "siteadmin" and item.get("resourcePath") == resource
-                            and item.get("accessResult") == 1 and item.get("accessType") == "read"
+                            and item.get("accessResult") == 1 and item.get("action") == "read"
+                            and item.get("accessType") and item.get("eventId")
                             and item.get("repoName") == service and item.get("policyId") == policy_id):
                         matches[str(item["eventId"])] = item
                 if matches:
                     break
                 page.wait_for_timeout(4000)
             if not matches:
+                page.screenshot(path=str(evidence / "ranger-access-filter.png"))
+                keys = ("requestUser", "resourcePath", "accessType", "accessResult", "repoName",
+                        "policyId", "eventId", "eventTime", "action")
+                print("Ranger filtered events", [{k: row.get(k) for k in keys} for row in events[:10]], flush=True)
+                query = urlencode({"q": "*:*", "fq": "reqUser:siteadmin", "rows": 15,
+                                   "sort": "evtTime desc", "wt": "json",
+                                   "fl": "id,reqUser,resource,access,action,result,repo,policy,evtTime"})
+                audits = api(solr + "/ranger_audits/select?" + query)["response"]
+                print("Solr siteadmin audit events", audits, flush=True)
                 raise RuntimeError("The Ranger audit page did not return the policy-authorized HDFS read")
+            operation = next(iter(matches.values()))["accessType"]
+            operation_name = re.compile("^" + re.escape(operation) + "$", re.I)
             row = page.get_by_role("row").filter(has_text="siteadmin").filter(has_text=resource)
             row = row.filter(has=page.get_by_role("cell", name="Allowed", exact=True)).filter(
-                has=page.get_by_role("cell", name=re.compile("^read$", re.I))).first
+                has=page.get_by_role("cell", name=operation_name)).first
             expect(row).to_be_visible()
             page.screenshot(path=str(evidence / "ranger-access-audit.png"))
-            row.get_by_role("cell", name=re.compile("^read$", re.I)).click()
+            row.get_by_role("cell", name=operation_name).first.click()
             detail = page.locator('.modal:visible a[href*="#!/reports/audit/eventlog/"]')
             expect(detail).to_be_visible()
             fragment = urlsplit(detail.get_attribute("href")).fragment
@@ -175,11 +190,12 @@ test -x "$hdfs"
             raise RuntimeError(f"Expected one matching Solr audit event, found {len(hits)}")
         collection, doc = hits[0]
         expected = {"id": event_id, "reqUser": "siteadmin", "resource": resource,
-                    "access": "read", "repo": service, "result": 1, "policy": policy_id}
+                    "access": event["accessType"], "action": "read", "repo": service,
+                    "result": 1, "policy": policy_id}
         if any(doc.get(key) != value for key, value in expected.items()) or not doc.get("evtTime"):
             raise RuntimeError("Solr did not independently confirm the Ranger audit event")
         report = {"solr_collection": collection, "solr": {k: doc[k] for k in (*expected, "evtTime")},
-                  "ranger": {k: event[k] for k in ("eventId", "eventTime", "accessType", "repoName",
+                  "ranger": {k: event[k] for k in ("eventId", "eventTime", "accessType", "action", "repoName",
                                                    "policyId", "accessResult", "resourcePath", "requestUser")}}
         (evidence / "ranger-access-audit.json").write_text(json.dumps(report, indent=2) + "\n")
     finally:

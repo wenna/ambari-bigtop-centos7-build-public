@@ -27,18 +27,18 @@
 
 **Stop Services** 显示服务均已停止后点 **Next**。等 **Kerberize Cluster** 完成主体和 keytab 创建、分发及配置更新，再点 **Next**。在第 8 步 **Start and Test Services** 看到绿色提示 **Services have been successfully tested with kerberos environment.** 后，点击 **Complete**。如显示失败，先打开失败任务保留日志，排除原因后点 **Retry**。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [第 8 步成功截图](web-kerberos-completed.png)
 
-三台 CentOS 7.9 虚机使用候选包 `el7-ambari-native-rc-47485732805` 完成七项基础服务的 Kerberos 向导。Ambari 返回 `KERBEROS`，47 个组件实例均达到预期状态。同一客户端无票据时 HDFS 拒绝访问，测试用户用 keytab 取得票据后执行 `hdfs dfs -ls /` 成功。此次工作流因点击 Complete 后网页重载与额外截图冲突而标红。[本次运行记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49244363905)
+候选包 `el7-ambari-native-rc-49321196366` 在三台 CentOS 7.9 虚机上完成七项基础服务的 Kerberos 向导。Ambari 返回 `KERBEROS`，47 个组件实例均达到预期状态。同一客户端无票据时 HDFS 拒绝访问，测试用户用 keytab 取得票据后执行 `hdfs dfs -ls /` 成功。[全程验收日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49434740442)
 
-## HBase、Phoenix 和 Ranger 页面实测进度
+## 同时安装 HBase、Phoenix、Ranger 和 Infra Solr
 
 | 已到达的页面 | 测试时实际看到的配置 |
 |---|---|
-| Choose Services | 在七项基础服务上增加勾选 **HBase、Phoenix、Ranger**。[选择截图](web-extended-services.png) |
-| Assign Masters | 此次三机分配为 bd001 运行 HBase Master，bd002 运行 Ranger Admin 和 Ranger Usersync。[主组件截图](web-extended-masters.png) |
+| Choose Services | 在七项基础服务上增加勾选 **HBase、Phoenix、Ranger、Infra Solr**。[选择截图](web-extended-services.png) |
+| Assign Masters | 此次三机分配为 bd001 运行 HBase Master 和 Infra Solr Instance，bd002 运行 Ranger Admin 和 Ranger Usersync。[主组件截图](web-extended-masters.png) |
 | Assign Slaves and Clients | bd003 勾选 RegionServer 和 Ranger Tagsync；三台都勾选 Client，页面的客户端列表包含 Phoenix Client。[节点截图](web-extended-clients.png) |
 | Customize Services → Credentials | 除 Hive 外还有六组 Ranger 口令，每组都要确认。前三行分别对应 Ranger 管理员、Ambari 访问 Ranger 的账号、Ranger 数据库账号。页面初始用户名为 `admin`、`amb_ranger_admin`、`rangeradmin`。本套脚本创建的数据库账号是 `ranger`，口令在控制机现场目录的 `private/ranger.password`。后三行分别是 Usersync、Tagsync 和 KMS Keyadmin 的口令；用户名栏显示 N/A。[凭据页截图](web-extended-credentials.png) |
 
-含 Infra Solr 的五分卷版本已在三台机器复测。**Choose Services** 同时勾选 **Infra Solr**。在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048872993)
+在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048872993)
 
 在同一页切换到 **Ranger** 标签（右边的数字是待校验项数）。数据库类型选 **POSTGRES**，关闭由 Ambari 创建数据库及用户的选项。数据库主机填 `management.env` 的 `PG_HOST`，库名和用户名均填 `ranger`，驱动填 `org.postgresql.Driver`。复制已通过测试的 Hive JDBC 地址，把端口后面的库名从 `/hive?` 改为 `/ranger?`，保留其余 TLS 参数。点 **Test Connection** 后实测显示 **Connection OK**。[Ranger 连接成功截图](web-extended-ranger-connection.png)
 
@@ -53,4 +53,6 @@
 | Ranger | Advanced atlas-tagsync-ssl |
 | Ranger | Advanced ranger-tagsync-policymgr-ssl |
 
-校验提示清除后点 **Next**。在 **Review** 核对集群名、主机数、redhat7 仓库及角色分布，点 **Deploy** 提交。复测在 **Install, Start and Test** 达到 100%，三台主机均显示 **Warnings encountered**，计数为 **Warning (3)、Success (0)、Fail (0)**。测试停在此页。任务日志记录了访问 bd001 的 NameNode WebHDFS 端口 50070 时连接被拒绝。现场遇到相同提示，先检查对应主机上 NameNode 状态、实际 Web 监听地址及端口；Phoenix SQL 与 Ranger 页面审计检索仍待验收。[提交前核对页](web-extended-review.png) · [本次安装结果](web-extended-install-warning.png) · [复验日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47280219786) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
+校验提示清除后点 **Next**。在 **Review** 核对集群名、主机数、redhat7 仓库及角色分布，点 **Deploy**。等 **Install, Start and Test** 显示 **Successfully installed and started the services.** 后点 **Next**。核对 **Summary** 显示 **All services started** 和 **All tests passed**，点 **Complete**。[提交前核对页](web-extended-review.png) · [第 9 步](web-extended-started.png) · [第 10 步](web-extended-summary.png)
+
+此轮三台虚机完成 11 项服务的页面安装。独立应用验收中，Phoenix 首次连接遇到系统表初始化权限问题。Ranger 拒绝了普通账号对测试文件的读取，添加限定该文件的策略后同一账号读取成功，页面审计事件仍待核实。[本次运行记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49434029610) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)

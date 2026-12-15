@@ -49,7 +49,7 @@ jobs:
           cp docs/runtime-baseline.md kit/DEPENDENCIES.zh-CN.md
           sed -E 's@\]\((examples/|[A-Z-]+\.zh-CN\.md)@](ops/\1@g' ops/QUICKSTART.zh-CN.md > kit/INSTALL.zh-CN.md
           zip -qr field-examples-10.zip ops/examples/10-nodes ops/examples/web-first ops/*.zh-CN.md ops/README.md ops/web-*.png
-          zip -q ambari-web-guide.zip ops/examples/web-first/{nodes.csv,management.env} ops/{QUICKSTART,WEB-INSTALL,SITE-ACCEPTANCE}.zh-CN.md ops/sync-ambari-login.sh ops/web-*.png
+          zip -q ambari-web-guide.zip ops/examples/web-first/{nodes.csv,management.env} ops/{QUICKSTART,WEB-INSTALL,SITE-ACCEPTANCE}.zh-CN.md ops/sync-ambari-login.sh ops/verify-phoenix.sh ops/web-*.png
           git archive "$GITHUB_SHA" -o kit/build-source.tar.gz
           (cd kit && sha256sum --quiet -c manifests/runtime-SHA256SUMS && find . -type f ! -path ./SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           (cd kit && sha256sum SHA256SUMS) > kit-manifest.sha256

@@ -149,8 +149,14 @@ FAILED
 fi
 if [[ ${FIELD_PROFILE:-} == extended ]]; then
   status=$wizard_status
-  timeout 300 ssh "${opts[@]}" "$controller" 'timeout 280 bash -s' < cluster/web-lab/verify-phoenix.sh || status=1
-  timeout 600 /tmp/field-browser/bin/python cluster/web-lab/verify_ranger_audit.py || status=1
+  timeout 300 ssh "${opts[@]}" "$controller" 'timeout 280 bash -s' < ops/verify-phoenix.sh || status=1
+  if ! timeout 600 /tmp/field-browser/bin/python cluster/web-lab/verify_ranger_audit.py; then
+    status=1
+    ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' <<'AUDIT'
+grep -Ei 'audit|solr|NoClassDefFound|ClassNotFound' /var/log/hadoop/hdfs/*-namenode-*.log |
+  grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!' | cut -c1-400 | tail -50
+AUDIT
+  fi
   exit "$status"
 else
   ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh
