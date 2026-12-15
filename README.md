@@ -2,7 +2,7 @@
 
 ## 通过 Ambari 安装 BIGTOP
 
-页面安装请从[控制机准备和 Ambari 安装](ops/QUICKSTART.zh-CN.md)开始，再按[向导实测步骤](ops/WEB-INSTALL.zh-CN.md)操作。当前候选标签为 `el7-ambari-native-rc-47485732805`。下载同一发布中的五个分卷、`SHA256SUMS` 和 `kit-manifest.sha256`。控制机可与 CentOS 7.9 集群节点共用；现场填写 `management.env`、`nodes.csv`，主从角色和数据目录在向导中选择。三台虚机已通过基础七项服务的 Kerberos 第 8 步和 HDFS 票据检查。扩展服务仍在验收。[下载候选包和离线手册](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-db29d94d498a4a63e260)
+页面安装请从[控制机准备和 Ambari 安装](ops/QUICKSTART.zh-CN.md)开始，再按[向导实测步骤](ops/WEB-INSTALL.zh-CN.md)操作。当前候选标签为 `el7-ambari-native-rc-49321196366`。下载同一发布中的五个分卷、`SHA256SUMS`、`kit-manifest.sha256` 和 `ambari-web-guide.zip`。控制机可与 CentOS 7.9 集群节点共用；现场填写 `management.env`、`nodes.csv`，主从角色和数据目录在向导中选择。上一版 `47485732805` 在三台虚机上通过基础七项服务的 Kerberos 第 8 步和 HDFS 票据检查。本版新增 Ranger 插件依赖，含 74 个应用 RPM 和 287 个运行时 RPM。扩展服务仍在验收。[下载候选包和离线手册](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-f70f71299e68c2b391c6)
 
 ### 早期七服务版本
 
