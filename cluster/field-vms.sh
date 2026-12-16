@@ -2,6 +2,11 @@
 # Disposable private network on a dedicated GitHub-hosted runner.
 set -euo pipefail
 umask 077
+profile=${FIELD_PROFILE:-}
+if [[ $profile == ranger-audit ]]; then
+  # Same installed services, only the Ranger/Solr application check.
+  export FIELD_PROFILE=extended
+fi
 s=$(mktemp -d)
 workspace=$PWD
 cd "$s"
@@ -149,7 +154,9 @@ FAILED
 fi
 if [[ ${FIELD_PROFILE:-} == extended ]]; then
   status=$wizard_status
-  timeout 300 ssh "${opts[@]}" "$controller" 'timeout 280 bash -s' < ops/verify-phoenix.sh || status=1
+  if [[ $profile != ranger-audit ]]; then
+    timeout 300 ssh "${opts[@]}" "$controller" 'timeout 280 bash -s' < ops/verify-phoenix.sh || status=1
+  fi
   if ! timeout 600 /tmp/field-browser/bin/python cluster/web-lab/verify_ranger_audit.py; then
     status=1
     ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' <<'AUDIT'

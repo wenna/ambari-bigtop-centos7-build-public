@@ -165,39 +165,46 @@ test -x "$hdfs"
             page.screenshot(path=str(evidence / "ranger-access-audit.png"))
             row.get_by_role("cell", name=operation_name).first.click()
             detail = page.locator('.modal:visible a[href*="#!/reports/audit/eventlog/"]')
-            expect(detail).to_be_visible()
-            fragment = urlsplit(detail.get_attribute("href")).fragment
+            # Ranger 2.4 floats the icon, leaving its inline parent without a hit box.
+            icon = detail.locator("i.fa-external-link")
+            expect(icon).to_be_visible()
+            target = urlsplit(detail.get_attribute("href"))
+            if target.scheme != "http" or target.netloc != urlsplit(ranger).netloc:
+                raise RuntimeError("The audit details link points outside the Ranger instance")
+            fragment = target.fragment
             found = re.fullmatch(r"!/reports/audit/eventlog/([a-zA-Z0-9._:-]+)", fragment)
             if not found or found[1] not in matches:
                 raise RuntimeError("The selected row and the filtered Ranger response have different event IDs")
             event_id = found[1]
             event = matches[event_id]
+            collections = api(solr + "/admin/collections?action=LIST&wt=json")["collections"]
+            hits = []
+            params = urlencode({"q": '{!term f=id}' + event_id, "wt": "json", "rows": 2})
+            for collection in collections:
+                docs = api(solr + "/" + quote(collection, safe="") + "/select?" + params)["response"]["docs"]
+                hits.extend((collection, doc) for doc in docs)
+            if len(hits) != 1:
+                raise RuntimeError(f"Expected one matching Solr audit event, found {len(hits)}")
+            collection, doc = hits[0]
+            expected = {"id": event_id, "reqUser": "siteadmin", "resource": resource,
+                        "access": event["accessType"], "action": "read", "repo": service,
+                        "result": 1, "policy": policy_id}
+            if any(doc.get(key) != value for key, value in expected.items()) or not doc.get("evtTime"):
+                raise RuntimeError("Solr did not independently confirm the Ranger audit event")
+            report = {"solr_collection": collection, "solr": {k: doc[k] for k in (*expected, "evtTime")},
+                      "ranger": {k: event[k] for k in ("eventId", "eventTime", "accessType", "action", "repoName",
+                                                       "policyId", "accessResult", "resourcePath", "requestUser")}}
+            (evidence / "ranger-access-audit.json").write_text(json.dumps(report, indent=2) + "\n")
+
+            expect(page.locator(".modal:visible")).to_contain_text(event_id)
+            page.screenshot(path=str(evidence / "ranger-access-detail.png"))
             with page.expect_popup() as popup:
-                detail.click()
+                icon.click()
             event_page = popup.value
             expect(event_page).to_have_url(re.compile(re.escape("#" + fragment) + "$"))
-            expect(event_page.locator("body")).to_contain_text(resource)
+            expect(event_page.locator("body")).to_contain_text(resource, timeout=30000)
             event_page.screenshot(path=str(evidence / "ranger-access-event.png"))
             browser.close()
-
-        collections = api(solr + "/admin/collections?action=LIST&wt=json")["collections"]
-        hits = []
-        params = urlencode({"q": '{!term f=id}' + event_id, "wt": "json", "rows": 2})
-        for collection in collections:
-            docs = api(solr + "/" + quote(collection, safe="") + "/select?" + params)["response"]["docs"]
-            hits.extend((collection, doc) for doc in docs)
-        if len(hits) != 1:
-            raise RuntimeError(f"Expected one matching Solr audit event, found {len(hits)}")
-        collection, doc = hits[0]
-        expected = {"id": event_id, "reqUser": "siteadmin", "resource": resource,
-                    "access": event["accessType"], "action": "read", "repo": service,
-                    "result": 1, "policy": policy_id}
-        if any(doc.get(key) != value for key, value in expected.items()) or not doc.get("evtTime"):
-            raise RuntimeError("Solr did not independently confirm the Ranger audit event")
-        report = {"solr_collection": collection, "solr": {k: doc[k] for k in (*expected, "evtTime")},
-                  "ranger": {k: event[k] for k in ("eventId", "eventTime", "accessType", "action", "repoName",
-                                                   "policyId", "accessResult", "resourcePath", "requestUser")}}
-        (evidence / "ranger-access-audit.json").write_text(json.dumps(report, indent=2) + "\n")
     finally:
         primary_error = sys.exc_info()[1]
         failures = []

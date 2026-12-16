@@ -5,7 +5,7 @@ on:
       profile:
         description: Browser acceptance profile
         type: choice
-        options: [kerberos, extended]
+        options: [kerberos, extended, ranger-audit]
         default: kerberos
       release:
         description: Native kit draft tag
