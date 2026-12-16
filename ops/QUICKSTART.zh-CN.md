@@ -39,12 +39,14 @@ bash ops/install-management.sh "$s" install
 3. **Install Options** 每行一个 nodes.csv 中的完整主机名，选 **Perform manual registration**，私钥留空。**Confirm Hosts** 核对全部已注册。
 4. **Choose Services** 选择 HDFS、YARN + MapReduce2、ZooKeeper、Tez、Hive、Spark。需要扩展服务时在同一页勾选 **HBase、Phoenix、Ranger、Infra Solr**，按[扩展服务截图](WEB-INSTALL.zh-CN.md#同时安装-hbasephoenixranger-和-infra-solr)填写。**Assign Masters / Assign Slaves and Clients** 指定主组件、DataNode、NodeManager 和客户端。
 5. **Customize Services** 直接填数据目录和资源，例如 DataNode 的 `dfs.datanode.data.dir=/disk1/hdfs/data,/disk2/hdfs/data`，对应真实挂载盘。YARN 的本地目录、内存和 vCore 同样在这一页填写。Hive 选 **Existing PostgreSQL**，库名 hive、账号 hive_catalog、口令在控制机 `$s/private/hive.password`，粘贴脚本输出的 JDBC 地址，点击 **Test Connection**。
-6. **Review → Install, Start and Test → Summary**。检查服务状态及任务结果。HA 在首次安装完成后通过 HDFS、YARN 的服务操作向导配置。详见[页面截图](WEB-INSTALL.zh-CN.md)和[上线验收](SITE-ACCEPTANCE.zh-CN.md)。
+6. **Review → Install, Start and Test → Summary**。检查服务状态及任务结果。安装了扩展服务时，先完成 [Phoenix 读写和 Ranger 审计检查](WEB-INSTALL.zh-CN.md#启用-kerberos-前验收扩展服务)。HA 在首次安装完成后通过 HDFS、YARN 的服务操作向导配置。详见[页面截图](WEB-INSTALL.zh-CN.md)和[上线验收](SITE-ACCEPTANCE.zh-CN.md)。
 
 ## 三、启用 Kerberos
+
+七项基础服务已通过三节点 Kerberos 验收。11 项服务的页面安装及应用检查在另一组虚机完成，扩展服务启用 Kerberos 后的联调仍待验证。
 
 在 Ambari 安装完成后、启用 Kerberos 向导前，于 CentOS 控制机执行 `bash ops/install-management.sh "$s" kdc`。共节点实测使用 krb5-server、krb5-workstation 和 krb5-libs 1.15.1-55.el7_9.x86_64，成功取得本域票据。这一步在本机新建 MIT KDC 和管理服务，脚本用实际票据验证连通性并打印所用 RPM 版本。备份 KDC 数据库、主密钥与 ACL。所有节点须能访问 KDC 的 TCP/UDP 88 和管理端 TCP 749，并保持时钟同步。
 
 KDC 验票成功后，再在 Ambari 启用集群 Kerberos。现场参数为 MIT KDC、management.env 的 KRB_REALM、KDC 和管理地址 REPO_HOST，以及管理员 `ambari/admin@实际REALM`。管理员口令在 `$s/private/kdc-admin.password`。在 Advanced kerberos-env 将 Kadmin Service Principal Name 填为 `kadmin/admin`。按[实测截图](WEB-INSTALL.zh-CN.md)完成第 8 步，并核实无票据拒绝、有票据可读。
 
-选择仓库 README 指定的候选包，在同一发布页下载全部分卷和校验文件。解包后，Phoenix、Ranger、Infra Solr 服务端和客户端 RPM 在 `yum-staging/`；管理脚本将这个目录发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。Ranger 和 Phoenix 的页面验收进度见[实测步骤](WEB-INSTALL.zh-CN.md)。
+解包后，Phoenix、Ranger、Infra Solr 服务端和客户端 RPM 在 `yum-staging/`；管理脚本将这个目录发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。

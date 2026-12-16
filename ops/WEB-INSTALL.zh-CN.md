@@ -35,7 +35,7 @@
 |---|---|
 | Choose Services | 在七项基础服务上增加勾选 **HBase、Phoenix、Ranger、Infra Solr**。[选择截图](web-extended-services.png) |
 | Assign Masters | 此次三机分配为 bd001 运行 HBase Master 和 Infra Solr Instance，bd002 运行 Ranger Admin 和 Ranger Usersync。[主组件截图](web-extended-masters.png) |
-| Assign Slaves and Clients | bd003 勾选 RegionServer 和 Ranger Tagsync；三台都勾选 Client，页面的客户端列表包含 Phoenix Client。[节点截图](web-extended-clients.png) |
+| Assign Slaves and Clients | bd003 勾选 RegionServer 和 Ranger Tagsync；三台都勾选 Client，页面的客户端列表包含 Infra Solr Client 和 Phoenix Client。[节点截图](web-extended-clients.png) |
 | Customize Services → Credentials | 除 Hive 外还有六组 Ranger 口令，每组都要确认。前三行分别对应 Ranger 管理员、Ambari 访问 Ranger 的账号、Ranger 数据库账号。页面初始用户名为 `admin`、`amb_ranger_admin`、`rangeradmin`。本套脚本创建的数据库账号是 `ranger`，口令在控制机现场目录的 `private/ranger.password`。后三行分别是 Usersync、Tagsync 和 KMS Keyadmin 的口令；用户名栏显示 N/A。[凭据页截图](web-extended-credentials.png) |
 
 在 **Credentials** 将 Ranger 数据库用户名改成 `ranger`，填好 Hive 和上述六组 Ranger 口令，再点 **Next**。在 **Databases → Hive** 选择 **Existing PostgreSQL**，填写 Hive 连接参数，点 **Test Connection** 后页面显示 **Connection OK**。[已填写的凭据页](web-extended-credentials-filled.png) · [Hive 连接结果](web-extended-hive-connection.png) · [本次操作记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/47048872993)
@@ -55,4 +55,20 @@
 
 校验提示清除后点 **Next**。在 **Review** 核对集群名、主机数、redhat7 仓库及角色分布，点 **Deploy**。等 **Install, Start and Test** 显示 **Successfully installed and started the services.** 后点 **Next**。核对 **Summary** 显示 **All services started** 和 **All tests passed**，点 **Complete**。[提交前核对页](web-extended-review.png) · [第 9 步](web-extended-started.png) · [第 10 步](web-extended-summary.png)
 
-此轮三台虚机完成 11 项服务的页面安装。独立应用验收中，Phoenix 首次连接遇到系统表初始化权限问题。Ranger 拒绝了普通账号对测试文件的读取，添加限定该文件的策略后同一账号读取成功，页面审计事件仍待核实。[本次运行记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49434029610) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
+## 启用 Kerberos 前验收扩展服务
+
+**Phoenix SQL**　在装有 Phoenix Client、HBase 配置及随包 JDK 的节点解压手册，用普通管理员运行下列脚本。脚本以 HBase 服务身份初始化系统表，创建随机测试表，写入、提交并回读一行，最后删除测试表。如果在 Ambari 更改了 HBase 服务账号，将命令末尾的 `hbase` 换为实际账号。
+
+```bash
+bash "$HOME/ambari-guide/ops/verify-phoenix.sh" hbase
+```
+
+退出码为 0 且输出包含 `Phoenix committed and read field=7` 即通过。本次在 bd001 以 `siteadmin` 启动脚本，使用默认服务账号 `hbase`。[读写记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49568485766)
+
+**Ranger 审计**　用凭据页设置的 Ranger 管理员登录 `http://Ranger主机:6080/login.jsp`。实测在登录后打开带资源路径的 **Audit → Access** 页面。将示例中的主机和路径换为现场值，路径中的斜线写作 `%2F`。
+
+```text
+http://bd002.field.test:6080/index.html#!/reports/audit/bigData?resourceName=%2Ftmp%2Fsample
+```
+
+确认顶部 **Resource Name** 显示目标路径，点右侧刷新按钮。按账号、时间和资源路径核对记录。实测账号 `siteadmin` 先被拒读，添加只允许读取该文件的策略后再读成功。页面显示两条 **Denied** 和一条 **Allowed**，放行记录的 **Policy ID** 为 17，**Access Type** 为 `open`，**Permission** 为 `read`。现场策略编号和记录数随实际操作变化。[实测审计列表](web-ranger-access-audit.png) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
