@@ -71,4 +71,8 @@ bash "$HOME/ambari-guide/ops/verify-phoenix.sh" hbase
 http://bd002.field.test:6080/index.html#!/reports/audit/bigData?resourceName=%2Ftmp%2Fsample
 ```
 
-确认顶部 **Resource Name** 显示目标路径，点右侧刷新按钮。按账号、时间和资源路径核对记录。实测账号 `siteadmin` 先被拒读，添加只允许读取该文件的策略后再读成功。页面显示两条 **Denied** 和一条 **Allowed**，放行记录的 **Policy ID** 为 17，**Access Type** 为 `open`，**Permission** 为 `read`。现场策略编号和记录数随实际操作变化。[实测审计列表](web-ranger-access-audit.png) · [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)
+确认顶部 **Resource Name** 显示目标路径，点右侧刷新按钮。按账号、时间和资源路径核对记录。实测账号 `siteadmin` 先被拒读，添加只允许读取该文件的策略后再读成功。页面显示两条 **Denied** 和一条 **Allowed**，放行记录的 **Policy ID** 为 17，**Access Type** 为 `open`，**Permission** 为 `read`。现场策略编号和记录数随实际操作变化。[实测审计列表](web-ranger-access-audit.png)
+
+在 **Allowed** 行点击 **Access Type** 列的 `open`，弹出 **Audit Access Log Detail**。核对 **User**、**Resource Path** 和 **Policy ID**，记下 **Audit ID**。点击弹窗标题右侧的蓝色外链图标，在新标签页确认 **Audit ID** 与弹窗一致。本次按该编号查询 Solr 的 `ranger_audits`，只找到一条记录，账号、路径、策略编号和放行结果均与页面一致。[详情弹窗](web-ranger-access-detail.png) · [新标签页](web-ranger-access-event.png) · [审计核对记录](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49731826972)
+
+下一步见 [HDFS/YARN 高可用验收](SITE-ACCEPTANCE.zh-CN.md)。
