@@ -56,7 +56,19 @@ with sync_playwright() as engine:
         services(page, hosts, password, shot)
         if "FIELD_SITE" in os.environ and os.environ.get("FIELD_PROFILE") != "extended":
             from kerberos_wizard import enable
-            enable(page, base, settings, shot)
+            if os.environ.get("FIELD_PROFILE") == "joint-kerberos":
+                from joint_kerberos import verify, request_ids
+                api = base + "/api/v1/clusters/" + cluster
+                before = request_ids(page, api)
+                try:
+                    enable(page, base, settings, shot)
+                    verify(page, api, hosts, before, out)
+                except Exception:
+                    from extended_diagnostics import collect
+                    collect(page)
+                    raise
+            else:
+                enable(page, base, settings, shot)
     except Exception:
         print("URL", page.url.split("?")[0], flush=True)
         text = page.locator("body").inner_text(timeout=6000)

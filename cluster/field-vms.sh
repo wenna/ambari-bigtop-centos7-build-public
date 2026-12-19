@@ -106,12 +106,12 @@ mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/kdc-admin.password" "$s/private/"
 cd "$workspace"
-if [[ ${FIELD_PROFILE:-} == extended ]]; then
+if [[ ${FIELD_PROFILE:-} == extended || $profile == joint-kerberos ]]; then
   scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/ranger.password" "$s/private/"
 fi
 export FIELD_SITE="$s" AMBARI_IP=192.168.199.11
 wizard_status=0
-if [[ ${FIELD_PROFILE:-} == kerberos ]]; then
+if [[ $profile == kerberos || $profile == joint-kerberos ]]; then
   # Verify the actual administrative service ticket and remote kadmind, not just the TGT.
   ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' <<'KDC'
 set -eu
@@ -166,6 +166,10 @@ AUDIT
   fi
   exit "$status"
 else
-  ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh
+  ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh | tee "$s/hdfs-check.log" || wizard_status=1
+  if [[ $profile == joint-kerberos && -f web-evidence/k08-COMPLETED.png ]]; then
+    /tmp/field-browser/bin/python cluster/web-lab/joint_kerberos.py || wizard_status=1
+    timeout 360 ssh "${opts[@]}" "$controller" 'timeout 340 bash -s -- hbase kerberos' < ops/verify-phoenix.sh || wizard_status=1
+  fi
   exit "$wizard_status"
 fi

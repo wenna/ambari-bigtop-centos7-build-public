@@ -3,12 +3,14 @@
 set -euo pipefail
 (( EUID > 0 ))
 account=${1:-hbase}
+mode=${2:-simple}
+[[ $mode == simple || $mode == kerberos ]]
 [[ $account =~ ^[a-z_][a-z0-9_-]*$ && $(id -u "$account") -gt 0 ]]
 {
-  declare -p account
+  declare -p account mode
   cat <<'ADMIN'
 set -eu
-exec runuser -u "$account" -- /bin/bash -s <<'CLIENT'
+exec runuser -u "$account" -- /bin/bash -s -- "$mode" <<'CLIENT'
 set -euo pipefail
 (( EUID > 0 ))
 umask 077
@@ -17,6 +19,15 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 test -r /etc/hbase/conf/hbase-site.xml
+if [[ $1 == kerberos ]]; then
+  export KRB5CCNAME="FILE:$tmp/ticket"
+  keytab=/etc/security/keytabs/hbase.service.keytab
+  principal=$(klist -kt "$keytab" | awk -v prefix="hbase/$(hostname -f)@" 'index($NF,prefix)==1 {print $NF; exit}')
+  test -n "$principal"
+  kinit -kt "$keytab" "$principal"
+  klist -s
+  echo "Phoenix client obtained a ticket for $principal"
+fi
 client=/usr/lib/phoenix/phoenix-client-hbase-2.4-5.1.3.jar
 test -r "$client"
 cat > PhoenixRoundTrip.java <<'JAVA'
