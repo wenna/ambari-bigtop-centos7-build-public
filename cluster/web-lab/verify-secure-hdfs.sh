@@ -25,6 +25,14 @@ kinit -kt "$tmp/client.keytab" "$principal"
 klist
 "$hdfs" dfs -ls / > "$tmp/with-ticket"
 echo "HDFS accepted the authenticated read after rejecting the ticketless client."
+if [[ ${CHECK_FILE:-} == yes ]]; then
+  token=$(cat /proc/sys/kernel/random/uuid)
+  resource="/tmp/krb-audit-$token"
+  printf '%s' "$token" | "$hdfs" dfs -put - "$resource"
+  trap '"$hdfs" dfs -rm -skipTrash "$resource"; rm -rf "$tmp"' EXIT
+  test "$("$hdfs" dfs -cat "$resource")" = "$token"
+  echo "Authenticated read verified: $resource"
+fi
 "${client[@]}" "$api/host_components?fields=HostRoles/state,HostRoles/desired_state" | python3 -c '
 import json,sys
 roles=[r["HostRoles"] for r in json.load(sys.stdin)["items"]]

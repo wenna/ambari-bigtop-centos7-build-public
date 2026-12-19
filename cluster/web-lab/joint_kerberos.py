@@ -67,7 +67,7 @@ def verify(page, api, hosts, before, out):
         done.update(checks(page, api, rid))
     print("Wizard service checks", sorted(done), flush=True)
     errors = []
-    for service in ("ZOOKEEPER", "HDFS", "YARN", "MAPREDUCE2", "TEZ", "HIVE", "SPARK", "HBASE", "RANGER"):
+    for service in ("ZOOKEEPER", "HDFS", "YARN", "MAPREDUCE2", "TEZ", "HIVE", "SPARK", "HBASE", "RANGER", "AMBARI_INFRA_SOLR"):
         command = "ZOOKEEPER_QUORUM_SERVICE_CHECK" if service == "ZOOKEEPER" else service + "_SERVICE_CHECK"
         if command in done:
             continue
@@ -90,6 +90,7 @@ if __name__ == "__main__":
     import os
     from pathlib import Path
     import re
+    from urllib.parse import urlencode
     from verify_ranger_audit import api
 
     site = Path(os.environ["FIELD_SITE"])
@@ -100,15 +101,27 @@ if __name__ == "__main__":
     with (site / "nodes.csv").open() as stream:
         ip = next(row["address"] for row in csv.DictReader(stream) if row["fqdn"] == host)
     log = (site / "hdfs-check.log").read_text()
-    user = re.search(r"Default principal: (fieldcheck-[0-9]+)@", log).group(1)
+    principal = re.search(r"Default principal: (fieldcheck-[0-9]+@\S+)", log).group(1)
+    user = principal.split("@")[0]
+    resource = re.search(r"Authenticated read verified: (/tmp/krb-audit-[a-f0-9-]{36})", log).group(1)
     auth = ("admin", (site / "private/lab-admin_password").read_text().strip())
-    for attempt in range(24):
-        events = api(f"http://{ip}:6080/service/assets/accessAudit?requestUser={user}", auth)["vXAccessAudits"]
-        event = next((e for e in events if e.get("requestUser") == user and e.get("resourcePath") == "/"
-                      and e.get("accessResult") == 1 and e.get("eventId") and e.get("repoName")), None)
+    base = f"http://{ip}:6080/service/assets/accessAudit"
+    query = urlencode({"resourcePath": resource})
+    keys = ("requestUser", "resourcePath", "accessType", "action", "accessResult", "repoName", "eventId", "eventTime")
+    for attempt in range(36):
+        events = api(base + "?" + query, auth)["vXAccessAudits"]
+        event = next((e for e in events if e.get("requestUser") in (user, principal)
+                      and e.get("resourcePath") == resource and e.get("action") == "read"
+                      and e.get("accessType") == "open" and e.get("accessResult") == 1
+                      and e.get("eventId") and e.get("repoName") == "prod_hadoop"), None)
         if event:
-            print("Authenticated HDFS audit", user, event["repoName"], event["eventId"])
+            evidence = {k: event[k] for k in keys}
+            Path("web-evidence/joint-audit.json").write_text(json.dumps(evidence, indent=2))
+            print("Authenticated HDFS audit", evidence)
             break
         time.sleep(5)
     else:
-        raise RuntimeError("Ranger did not return the authenticated HDFS root listing")
+        print("Resource events", [{k: e.get(k) for k in keys} for e in events[:8]])
+        recent = api(base + "?pageSize=100", auth)["vXAccessAudits"]
+        print("Latest events", [{k: e.get(k) for k in keys} for e in recent[:5]])
+        raise RuntimeError("Ranger did not return the authenticated file read")

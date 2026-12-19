@@ -3,6 +3,11 @@
 set -euo pipefail
 umask 077
 profile=${FIELD_PROFILE:-}
+scope=$profile
+if [[ $scope == joint-audit ]]; then
+  profile=joint-kerberos
+  export FIELD_PROFILE=$profile
+fi
 if [[ $profile == ranger-audit ]]; then
   # Same installed services, only the Ranger/Solr application check.
   export FIELD_PROFILE=extended
@@ -166,10 +171,25 @@ AUDIT
   fi
   exit "$status"
 else
-  ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' < cluster/web-lab/verify-secure-hdfs.sh | tee "$s/hdfs-check.log" || wizard_status=1
+  { if [[ $profile == joint-kerberos ]]; then echo 'CHECK_FILE=yes'; fi; cat cluster/web-lab/verify-secure-hdfs.sh; } |
+    ssh "${opts[@]}" "$controller" 'sudo -n /bin/bash -s' | tee "$s/hdfs-check.log" || wizard_status=1
   if [[ $profile == joint-kerberos && -f web-evidence/k08-COMPLETED.png ]]; then
-    /tmp/field-browser/bin/python cluster/web-lab/joint_kerberos.py || wizard_status=1
-    timeout 360 ssh "${opts[@]}" "$controller" 'timeout 340 bash -s -- hbase kerberos' < ops/verify-phoenix.sh || wizard_status=1
+    if ! /tmp/field-browser/bin/python cluster/web-lab/joint_kerberos.py; then
+      wizard_status=1
+      for i in 1 2; do
+        ssh "${opts[@]}" "siteadmin@192.168.199.1$i" 'sudo -n /bin/bash -s' <<'AUDIT'
+for f in /var/log/hadoop/hdfs/*-namenode-*.log /var/log/ranger/admin/xa_portal.log /var/log/ambari-infra-solr/solr.log; do
+  [[ -f $f ]] || continue
+  echo "$f"
+  grep -Ei 'audit|solr|GSS|SASL|kerberos|spnego' "$f" | grep -Ei 'fail|error|warn|exception|denied|unauthori|forbidden' |
+    grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!|keytab' | cut -c1-400 | tail -18
+done
+AUDIT
+      done
+    fi
+    if [[ $scope != joint-audit ]]; then
+      timeout 360 ssh "${opts[@]}" "$controller" 'timeout 340 bash -s -- hbase kerberos' < ops/verify-phoenix.sh || wizard_status=1
+    fi
   fi
   exit "$wizard_status"
 fi
