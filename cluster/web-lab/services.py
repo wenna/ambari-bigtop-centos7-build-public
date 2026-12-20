@@ -4,7 +4,7 @@ import re
 import secrets
 from pathlib import Path
 
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as BrowserTimeout, expect
 
 
 SERVICES = {"HDFS", "YARN", "MAPREDUCE2", "TEZ", "HIVE", "SPARK", "ZOOKEEPER"}
@@ -128,9 +128,18 @@ def verify_extended_configuration(page, shot):
                 # Ambari animates the preceding panel and scrolls the tab independently.
                 # Center this category in both scroll containers before the real click.
                 heading.wait_for(state="visible")
-                heading.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
-                expect(heading).to_be_in_viewport()
-                heading.click()
+                for attempt in range(5):
+                    if fields.count():
+                        break
+                    heading.evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+                    try:
+                        heading.click(timeout=5500)
+                        break
+                    except BrowserTimeout:
+                        if attempt == 4 and not fields.count():
+                            raise
+                        # Re-center after the previous accordion's delayed auto-scroll.
+                        page.wait_for_timeout(500)
             fields.first.wait_for()
             path = Path(os.environ["FIELD_SITE"]) / "private" / ("lab-" + item["file"] + ".password")
             if not path.exists():
