@@ -32,6 +32,12 @@ bash ops/install-management.sh "$s" install
 
 脚本从随包仓库安装控制机依赖，建立信任、配置主机名和解析、同步时钟，准备 Ambari 与 Hive 数据库（扩展包还建立 Ranger 库及同名账号）、发布两套 yum 源、分发已校验的包，再安装 Ambari Server/Agent。控制机从上游授时，其他节点从控制机授时。看到 `All N inventory hosts HEALTHY`，数量与 nodes.csv 一致，才进入第二部分。记录脚本打印的页面地址、仓库地址和 Hive JDBC 地址。节点清单仅用于远程准备及注册；中间生成的 hosts.csv、bootstrap.csv 无需编辑。
 
+5. **同时使用 Ranger、Infra Solr 和 Kerberos 时，建集群前必须执行。** 在控制机原终端运行下面的脚本。它从手册目录读取，自动备份 Ambari Server 的 HDFS 身份配置，补齐 NameNode 向 Solr 写审计所需的身份映射，并重启 Ambari Server。已有集群会拒绝修改。看到 `HDFS Ranger Kerberos audit mapping ready` 后再进入向导。
+
+```bash
+bash "$HOME/ambari-guide/ops/prepare-kerberos-audit.sh" "$s"
+```
+
 ## 二、在浏览器安装 Hadoop 服务
 
 1. 从隔离管理网打开脚本打印的 Ambari 地址，新站点首次使用 admin/admin 登录。立即更改 admin 口令，EL7 的 netrc 要求口令不含空白和控制字符。在控制机原终端运行 `bash "$HOME/ambari-guide/ops/sync-ambari-login.sh" "$s"`，按提示输入新口令，确认 API 登录成功。同步失败时检查 SSH 信任和新口令，先重跑同步命令，成功后再继续安装。
@@ -43,10 +49,12 @@ bash ops/install-management.sh "$s" install
 
 ## 三、启用 Kerberos
 
-七项基础服务已通过三节点 Kerberos 验收。11 项服务的页面安装及应用检查在另一组虚机完成，扩展服务启用 Kerberos 后的联调仍待验证。
+三节点实测中，11 项服务在同一集群完成 Kerberos 向导。启用前先排空 YARN 作业并备份，向导会清理 YARN 本地目录和日志、格式化 ResourceManager 状态。请在维护窗口操作。
 
 在 Ambari 安装完成后、启用 Kerberos 向导前，于 CentOS 控制机执行 `bash ops/install-management.sh "$s" kdc`。共节点实测使用 krb5-server、krb5-workstation 和 krb5-libs 1.15.1-55.el7_9.x86_64，成功取得本域票据。这一步在本机新建 MIT KDC 和管理服务，脚本用实际票据验证连通性并打印所用 RPM 版本。备份 KDC 数据库、主密钥与 ACL。所有节点须能访问 KDC 的 TCP/UDP 88 和管理端 TCP 749，并保持时钟同步。
 
 KDC 验票成功后，再在 Ambari 启用集群 Kerberos。现场参数为 MIT KDC、management.env 的 KRB_REALM、KDC 和管理地址 REPO_HOST，以及管理员 `ambari/admin@实际REALM`。管理员口令在 `$s/private/kdc-admin.password`。在 Advanced kerberos-env 将 Kadmin Service Principal Name 填为 `kadmin/admin`。按[实测截图](WEB-INSTALL.zh-CN.md)完成第 8 步，并核实无票据拒绝、有票据可读。
 
-解包后，Phoenix、Ranger、Infra Solr 服务端和客户端 RPM 在 `yum-staging/`；管理脚本将这个目录发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。
+安装扩展服务后，按[联合验收步骤](WEB-INSTALL.zh-CN.md#启用-kerberos-后验收-11-项服务)检查 Phoenix 带票读写和 Ranger 审计。
+
+解包后，Phoenix 客户端、Ranger 和 Infra Solr 的 RPM 在 `yum-staging/`，管理脚本将其发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。

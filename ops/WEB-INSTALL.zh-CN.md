@@ -27,7 +27,21 @@
 
 **Stop Services** 显示服务均已停止后点 **Next**。等 **Kerberize Cluster** 完成主体和 keytab 创建、分发及配置更新，再点 **Next**。在第 8 步 **Start and Test Services** 看到绿色提示 **Services have been successfully tested with kerberos environment.** 后，点击 **Complete**。如显示失败，先打开失败任务保留日志，排除原因后点 **Retry**。[停服结果](web-kerberos-stop-services.png) · [主体与 keytab 结果](web-kerberos-keytabs.png) · [第 8 步成功截图](web-kerberos-completed.png)
 
-候选包 `el7-ambari-native-rc-49321196366` 在三台 CentOS 7.9 虚机上完成七项基础服务的 Kerberos 向导。Ambari 返回 `KERBEROS`，47 个组件实例均达到预期状态。同一客户端无票据时 HDFS 拒绝访问，测试用户用 keytab 取得票据后执行 `hdfs dfs -ls /` 成功。[全程验收日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/49434740442)
+### 启用 Kerberos 后验收 11 项服务
+
+在三台 CentOS 7.9 虚机上，候选包 `el7-ambari-native-rc-49321196366` 的 62 个组件实例均达到预期状态。Ambari 返回 `KERBEROS`，10 项业务服务检查与 Kerberos 自检通过。现场组件数量取决于角色分配。用独立测试账号验证 HDFS 无票据时拒绝访问，取得票据后 `hdfs dfs -ls /` 成功。
+
+Phoenix 只有客户端。用普通管理员登录同时安装了 Phoenix Client 的 HBase Master（实测为 bd001），确认使用默认主体 `hbase/本机全名@本域` 和 `/etc/security/keytabs/hbase.service.keytab`，执行下列命令。
+
+```bash
+bash "$HOME/ambari-guide/ops/verify-phoenix.sh" hbase kerberos
+```
+
+脚本使用独立票据缓存。看到 `Phoenix client obtained a ticket`、`Phoenix committed and read field=7` 且退出码为 0 即通过。[联合验收日志](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/50481761107)中 Phoenix 读写成功，Ranger 未查到列出根目录的事件，导致该次工作流失败。
+
+**Ranger 审计**　新装时先执行[控制机准备第 5 步](QUICKSTART.zh-CN.md)。缺少 NameNode 身份映射时，服务检查可能全部成功，但 [NameNode 向 Solr 写入审计会收到 HTTP 401](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/50739053482)。已建集群请勿套用新装脚本。
+
+[修复后复验](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/50761558894)用带票账号在 HDFS 的 `/tmp` 写入唯一文件，回读并删除。按完整路径查询 Ranger 审计接口，匹配到同一用户、路径及 `open / read` 放行事件。现场可按下文 **Audit → Access** 的路径筛选方法核对。复验沿用首次 Phoenix SQL 结果，未重复运行 SQL。
 
 ## 同时安装 HBase、Phoenix、Ranger 和 Infra Solr
 
