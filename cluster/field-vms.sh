@@ -107,6 +107,9 @@ printf 'fqdn,address\n' > "$s/nodes.csv"
 for i in 1 2 3; do echo "bd00$i.field.test,192.168.199.1$i" >> "$s/nodes.csv"; done
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$s"/{management.env,nodes.csv,kit-manifest.sha256} "$controller:$peer_site/"
 ssh "${opts[@]}" "$controller" "cd /srv/bigtop-kit && bash ops/install-management.sh $peer_site install && bash ops/install-management.sh $peer_site kdc"
+if [[ $profile == joint-kerberos ]]; then
+  ssh "${opts[@]}" "$controller" "bash -s -- $peer_site" < ops/prepare-kerberos-audit.sh
+fi
 mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/kdc-admin.password" "$s/private/"
@@ -181,6 +184,8 @@ else
 for f in /var/log/hadoop/hdfs/*-namenode-*.log /var/log/ranger/admin/xa_portal.log /var/log/ambari-infra-solr/solr.log; do
   [[ -f $f ]] || continue
   echo "$f"
+  grep -Ei 'JAAS config|KerberosJAASConfigUser|Krb5HttpClientBuilder|KerberosAction' "$f" |
+    grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!' | cut -c1-400 | tail -15
   grep -Ei 'audit|solr|GSS|SASL|kerberos|spnego' "$f" | grep -Ei 'fail|error|warn|exception|denied|unauthori|forbidden' |
     grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!|keytab' | cut -c1-400 | tail -18
 done
