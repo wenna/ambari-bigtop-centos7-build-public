@@ -108,7 +108,7 @@ for i in 1 2 3; do echo "bd00$i.field.test,192.168.199.1$i" >> "$s/nodes.csv"; d
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$s"/{management.env,nodes.csv,kit-manifest.sha256} "$controller:$peer_site/"
 ssh "${opts[@]}" "$controller" "cd /srv/bigtop-kit && bash ops/install-management.sh $peer_site install && bash ops/install-management.sh $peer_site kdc"
 if [[ $profile == joint-kerberos ]]; then
-  ssh "${opts[@]}" "$controller" "bash -s -- $peer_site" < ops/prepare-kerberos-audit.sh
+  ssh "${opts[@]}" "$controller" "bash -s -- $peer_site" < "$workspace/ops/prepare-kerberos-audit.sh"
 fi
 mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"

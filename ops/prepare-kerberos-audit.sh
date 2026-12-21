@@ -43,7 +43,10 @@ settings = {"ranger-hdfs-audit": {k: config[k] for k in keys}}
 identity = {"name": "hdfs_namenode_audit_nn", "reference": "/HDFS/NAMENODE/namenode_nn",
             "principal": {"configuration": "ranger-hdfs-audit/" + prefix + "option.principal"},
             "keytab": {"configuration": "ranger-hdfs-audit/" + prefix + "option.keyTab"}}
-if identity in nn["identities"] and settings in hdfs["configurations"]:
+if (identity in nn["identities"] and settings in hdfs["configurations"]
+        and json.dumps(hdfs).count("ranger-hdfs-audit") == 3
+        and sum(i["name"] == identity["name"] for i in nn["identities"]) == 1):
+    print("JAAS mapping already present")
     sys.exit(0)
 if "ranger-hdfs-audit" in json.dumps(hdfs) or any(i["name"] == identity["name"] for i in nn["identities"]):
     sys.exit("Existing Ranger HDFS audit mapping differs, refusing to overwrite")
