@@ -15,7 +15,7 @@ flock -n 9
 api=(curl -fsS --noproxy '*' --max-time 15 --netrc-file /etc/bigtop-deploy/ambari.netrc)
 empty_cluster() {
   "${api[@]}" http://localhost:8080/api/v1/clusters |
-    python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["items"] == [] else "已有集群，停止变更")'
+    python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["items"] == [] else "Existing cluster: refusing to modify the stack")'
 }
 empty_cluster
 cd /var/lib/ambari-server/resources/stacks/BIGTOP/3.2.0/services
