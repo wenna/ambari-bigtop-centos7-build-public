@@ -4,7 +4,10 @@ set -euo pipefail
 umask 077
 profile=${FIELD_PROFILE:-}
 scope=$profile
-if [[ $scope == joint-audit ]]; then
+if [[ $scope == secure-ha ]]; then
+  export FIELD_SECURE_HA=yes
+fi
+if [[ $scope == joint-audit || $scope == secure-ha ]]; then
   profile=joint-kerberos
   export FIELD_PROFILE=$profile
 fi
@@ -160,7 +163,9 @@ FAILED
   fi
   wizard_status=1
 fi
-if [[ ${FIELD_PROFILE:-} == extended ]]; then
+if [[ $scope == secure-ha ]]; then
+  exit "$wizard_status"
+elif [[ ${FIELD_PROFILE:-} == extended ]]; then
   status=$wizard_status
   if [[ $profile != ranger-audit ]]; then
     timeout 300 ssh "${opts[@]}" "$controller" 'timeout 280 bash -s' < ops/verify-phoenix.sh || status=1

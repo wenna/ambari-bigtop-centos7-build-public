@@ -5,7 +5,7 @@ on:
       profile:
         description: Browser acceptance profile
         type: choice
-        options: [kerberos, extended, ranger-audit, joint-kerberos, joint-audit]
+        options: [kerberos, extended, ranger-audit, joint-kerberos, joint-audit, secure-ha]
         default: kerberos
       release:
         description: Native kit draft tag
@@ -20,7 +20,7 @@ permissions:
 jobs:
   install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    timeout-minutes: ${{ inputs.profile == 'secure-ha' && 180 || 95 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

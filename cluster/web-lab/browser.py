@@ -63,6 +63,9 @@ with sync_playwright() as engine:
                 try:
                     enable(page, base, settings, shot)
                     verify(page, api, hosts, before, out)
+                    if os.environ.get("FIELD_SECURE_HA") == "yes":
+                        from secure_ha import exercise
+                        exercise(page, base, api, settings, hosts, shot, out)
                 except Exception:
                     from extended_diagnostics import collect
                     collect(page)
