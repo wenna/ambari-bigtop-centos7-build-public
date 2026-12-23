@@ -30,7 +30,7 @@ def collect(page):
                             details = detail.json()["Tasks"]
                             for name in ("stderr", "stdout"):
                                 lines = [line[:700] for line in (details.get(name) or "").splitlines()
-                                         if re.search(r"error|exception|denied|no such|not found|caused by|fatal", line, re.I)
+                                         if re.search(r'error|exception|denied|no such|not found|caused by|fatal|^\s+File "[^"]+\.py", line', line, re.I)
                                          and not re.search(r"password|secret|passphrase|token|credential|authorization|PG!|R9!", line, re.I)]
                                 for line in dict.fromkeys(lines[:10] + lines[-10:]):
                                     print("Task", task["id"], name, line, flush=True)

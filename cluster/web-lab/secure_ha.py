@@ -253,7 +253,15 @@ cmp {folder}/source {folder}/backup
                 time.sleep(3)
             raise RuntimeError(f"{role} {ident} did not become {expected}, last result {actual}")
 
-        before = {i: state(i) for i in endpoints}
+        for attempt in range(5):
+            try:
+                before = {i: state(i) for i in endpoints}
+                if sorted(before.values()) != ["standby", "standby"]:
+                    break
+            except (RuntimeError, subprocess.TimeoutExpired):
+                if attempt == 4:
+                    raise
+            time.sleep(5)
         if sorted(before.values()) != ["active", "standby"]:
             raise RuntimeError(f"Unsafe initial pair {before}")
         original, = [i for i in before if before[i] == "active"]
@@ -261,8 +269,8 @@ cmp {folder}/source {folder}/backup
         path = "/hosts/" + endpoints[original] + "/host_components/" + role
         record("before-stop", role=role, states=before)
         clock = time.monotonic()
-        change(path, {"HostRoles": {"state": "INSTALLED"}})
         try:
+            change(path, {"HostRoles": {"state": "INSTALLED"}})
             wait(peer, "active")
             if role_hosts(role) != [endpoints[peer]]:
                 raise RuntimeError("Unexpected running components while prior active is stopped")
@@ -276,7 +284,8 @@ cmp {folder}/source {folder}/backup
                     raise RuntimeError("No running YARN nodes after takeover")
                 record("yarn-connected", nodes=live)
         finally:
-            change(path, {"HostRoles": {"state": "STARTED"}})
+            if endpoints[original] not in role_hosts(role):
+                change(path, {"HostRoles": {"state": "STARTED"}})
         wait(original, "standby")
         final = {i: state(i) for i in endpoints}
         if final != {original: "standby", peer: "active"}:

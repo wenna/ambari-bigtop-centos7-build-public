@@ -113,6 +113,9 @@ ssh "${opts[@]}" "$controller" "cd /srv/bigtop-kit && bash ops/install-managemen
 if [[ $profile == joint-kerberos ]]; then
   ssh "${opts[@]}" "$controller" "bash -s -- $peer_site" < "$workspace/ops/prepare-kerberos-audit.sh"
 fi
+if [[ $scope == secure-ha ]]; then
+  ssh "${opts[@]}" "$controller" "bash -s -- $peer_site" < "$workspace/ops/prepare-secure-ha.sh"
+fi
 mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/kdc-admin.password" "$s/private/"
