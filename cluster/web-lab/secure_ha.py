@@ -207,6 +207,28 @@ cmp {folder}/source {folder}/backup
         page.locator(".wizard-footer:visible").first.wait_for(state="hidden", timeout=90000)
         record("wizard-complete", service=service)
 
+    failed_checks = []
+
+    def yarn_clients(clock):
+        # A newly elected RM may answer before all NodeManagers have registered.
+        aliases = {alias: name for name, ip in nodes.items() for alias in (ip, name, name.split(".")[0])}
+        deadline = time.monotonic() + 240
+        while time.monotonic() < deadline:
+            try:
+                listing = remote(rm, "timeout 45 yarn node -list -all", "yarn", 60)
+            except (RuntimeError, subprocess.TimeoutExpired):
+                time.sleep(5)
+                continue
+            rows = re.findall(r"^\s*([\w.-]+):\d+\s+([A-Z_]+)\s+", listing, re.M)
+            live = {aliases[name] for name, state in rows if name in aliases and state == "RUNNING"}
+            record("yarn-registration", reported=rows, live=sorted(live))
+            if live == set(nodes):
+                record("yarn-connected", nodes=sorted(live), observed_seconds=round(time.monotonic()-clock, 2))
+                return
+            time.sleep(5)
+        failed_checks.append("YARN did not report all three running NodeManagers during takeover")
+        record("yarn-registration-failed")
+
     def switch(service):
         hdfs = service == "HDFS"
         role = "NAMENODE" if hdfs else "RESOURCEMANAGER"
@@ -278,11 +300,7 @@ cmp {folder}/source {folder}/backup
             if hdfs:
                 restore("during")
             else:
-                output = remote(rm, "timeout 90 yarn node -list", "yarn", 120)
-                live = [h for h in hosts if any(h in line and "RUNNING" in line for line in output.splitlines())]
-                if not live:
-                    raise RuntimeError("No running YARN nodes after takeover")
-                record("yarn-connected", nodes=live)
+                yarn_clients(clock)
         finally:
             if endpoints[original] not in role_hosts(role):
                 change(path, {"HostRoles": {"state": "STARTED"}})
@@ -292,7 +310,7 @@ cmp {folder}/source {folder}/backup
             raise RuntimeError(f"Unexpected pair after restart: {final}")
         if hdfs:
             remote(nn, data, "hdfs")
-        record("failover-ok", role=role, states=final)
+        record("pair-recovered", role=role, states=final)
 
     wizard("YARN")
     switch("YARN")
@@ -300,7 +318,14 @@ cmp {folder}/source {folder}/backup
     wizard("HDFS")
     switch("HDFS")
     for service in ("HDFS", "YARN", "MAPREDUCE2", "HIVE", "SPARK", "HBASE"):
-        run_check(page, api, service, service + "_SERVICE_CHECK")
+        try:
+            run_check(page, api, service, service + "_SERVICE_CHECK")
+        except RuntimeError as err:
+            failed_checks.append(str(err))
+            record("service-check-failed", service=service)
+            continue
         record("post-ha-service-check", service=service)
+    if failed_checks:
+        raise RuntimeError(failed_checks)
     remote(nn, data + f"hdfs dfs -rm -r -skipTrash {folder}\nrm -rf -- {folder}", "hdfs")
     record("complete")
