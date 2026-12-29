@@ -4,6 +4,11 @@ set -euo pipefail
 umask 077
 profile=${FIELD_PROFILE:-}
 scope=$profile
+if [[ $scope == secure-nn ]]; then
+  # Recreate the secured topology without re-testing RM takeover or the three databases.
+  export FIELD_NN_ONLY=yes
+  scope=secure-ha
+fi
 if [[ $scope == secure-ha ]]; then
   export FIELD_SECURE_HA=yes
 fi
@@ -115,6 +120,8 @@ if [[ $profile == joint-kerberos ]]; then
 fi
 if [[ $scope == secure-ha ]]; then
   ssh "${opts[@]}" "$controller" "bash -s -- $peer_site" < "$workspace/ops/prepare-secure-ha.sh"
+  scp -r -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" \
+    "$workspace/ops/prepare-journal-ha.sh" "$workspace/ops/hdfs-17276" "$controller:$peer_site/"
 fi
 mkdir -p "$s/private"
 scp -o Port=22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$s/known_hosts" -i "$s/admin" "$controller:$peer_site/private/hive.password" "$s/private/"

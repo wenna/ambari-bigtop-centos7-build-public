@@ -44,10 +44,24 @@ def collect(page):
                         "siteadmin@" + node["address"], "sudo -n /bin/bash -s"], text=True, timeout=60, input=r"""
 ss -lnt | grep -E ':(50070|9870|8020|6080|8886)[[:space:]]' || true
 rpm -qa | grep -E '^(ranger_|phoenix-|ambari-infra-solr)' | sort
-find /var/log -maxdepth 5 -type f \( -iname '*namenode*.log' -o -iname '*namenode*.out' -o -iname 'xa_portal.log' -o -iname 'solr.log' \) -print0 |
+if compgen -G '/var/log/hadoop/hdfs/*journalnode*.log' >/dev/null; then
+  python3 - <<'PY'
+import xml.etree.ElementTree as ET
+for conf in ('core-site', 'hdfs-site'):
+    for prop in ET.parse('/etc/hadoop/conf/' + conf + '.xml').findall('property'):
+        key = prop.findtext('name', '')
+        if key in ('dfs.nameservices', 'dfs.ha.namenodes.prodns', 'dfs.namenode.kerberos.principal',
+                   'dfs.journalnode.kerberos.principal', 'dfs.journalnode.kerberos.internal.spnego.principal',
+                   'dfs.web.authentication.kerberos.principal', 'hadoop.http.authentication.type',
+                   'dfs.namenode.rpc-address.prodns.nn1', 'dfs.namenode.rpc-address.prodns.nn2'):
+            print(key, prop.findtext('value'))
+PY
+  grep -E '^(namespaceID|clusterID)=' /hadoop/hdfs/journal/prodns/current/VERSION
+fi
+find /var/log -maxdepth 5 -type f \( -iname '*namenode*.log' -o -iname '*namenode*.out' -o -iname '*journalnode*.log' -o -iname '*zkfc*.log' -o -iname 'xa_portal.log' -o -iname 'solr.log' \) -print0 |
 while IFS= read -r -d '' log; do
   echo "$log"
-  grep -Ei 'fatal|error|exception|denied|no such|not found|caused by' "$log" |
+  grep -Ei 'fatal|error|exception|denied|no such|not found|caused by|non-NN/JN|invalid request file transfer|Authentication failed|Starting web server as' "$log" |
     grep -Eiv 'password|passphrase|secret|token|credential|authorization|PG!|R9!' | cut -c1-800 | awk 'NR<=30 {print} {tail[NR%30]=$0} END {for(i=NR-29;i<=NR;i++) if(i>30) print tail[i%30]}'
 done
 """)

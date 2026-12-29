@@ -96,12 +96,15 @@ sha256sum {folder}/backup | cut -d' ' -f1
 """, "hdfs")
         record("hdfs-restore", target=label, digest=digest)
 
-    backup = remote("bd001.field.test", Path(__file__).with_name("ha-restore.sh").read_text())
-    if set(re.findall(r"^DB_RESTORE_OK (\w+) ", backup, re.M)) != {"ambari", "hive", "ranger"}:
-        raise RuntimeError("Missing one or more successful database restores")
-    for line in backup.splitlines():
-        if line.startswith("DB_RESTORE_OK"):
-            record("postgres-restore", result=line)
+    nn_only = os.getenv("FIELD_NN_ONLY") == "yes"
+    record("scope", name="secure-nn" if nn_only else "secure-ha")
+    if not nn_only:
+        backup = remote("bd001.field.test", Path(__file__).with_name("ha-restore.sh").read_text())
+        if set(re.findall(r"^DB_RESTORE_OK (\w+) ", backup, re.M)) != {"ambari", "hive", "ranger"}:
+            raise RuntimeError("Missing one or more successful database restores")
+        for line in backup.splitlines():
+            if line.startswith("DB_RESTORE_OK"):
+                record("postgres-restore", result=line)
     remote(nn, f"""
 mkdir -m 700 {folder}
 head -c 65536 /dev/urandom > {folder}/source
@@ -110,7 +113,8 @@ hdfs dfs -put {folder}/source {folder}/original
 hdfs dfs -cat {folder}/original > {folder}/backup
 cmp {folder}/source {folder}/backup
 """, "hdfs")
-    restore("before")
+    if not nn_only:
+        restore("before")
 
     def wizard(service):
         hdfs = service == "HDFS"
@@ -157,9 +161,19 @@ cmp {folder}/source {folder}/backup
                 if nn not in text:
                     raise RuntimeError("NameNode differs from instructions")
                 if step == 4:
+                    subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                                    "-o", f"UserKnownHostsFile={site / 'known_hosts'}", "-i", str(site / "admin"),
+                                    "siteadmin@192.168.199.11", "bash ~/ambari-site/prepare-journal-ha.sh",
+                                    "~/ambari-site", *sorted(journal)], timeout=360, check=True)
+                    record("journal-compat", hosts=sorted(journal))
                     remote(nn, "hdfs dfsadmin -safemode enter\nhdfs dfsadmin -saveNamespace", "hdfs")
                 if step == 6:
                     remote(nn, "hdfs namenode -initializeSharedEdits -nonInteractive </dev/null", "hdfs")
+                    probe = Path(__file__).with_name("ha-journal.sh").read_text()
+                    reads = remote(nn, probe, "hdfs")
+                    record("journal-read", result=reads)
+                    if reads.count("HTTP 200 matched") != 3:
+                        failed_checks.append("JournalNode authenticated reads incomplete")
                 if step == 8:
                     if additional not in text:
                         raise RuntimeError("Unexpected standby")
@@ -313,7 +327,8 @@ cmp {folder}/source {folder}/backup
         record("pair-recovered", role=role, states=final)
 
     wizard("YARN")
-    switch("YARN")
+    if not nn_only:
+        switch("YARN")
     change("/services/HBASE", {"ServiceInfo": {"state": "INSTALLED"}})
     wizard("HDFS")
     switch("HDFS")
