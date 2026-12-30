@@ -4,6 +4,11 @@ set -euo pipefail
 umask 077
 profile=${FIELD_PROFILE:-}
 scope=$profile
+if [[ $scope == secure-resilience ]]; then
+  [[ ${GITHUB_ACTIONS:-} == true && ${FIELD_DRILLS:-} =~ ^(all|jobs|spark|tez|partition|postgres)$ ]]
+  export FIELD_RESILIENCE=$FIELD_DRILLS
+  scope=secure-nn
+fi
 if [[ $scope == secure-nn ]]; then
   # Recreate the secured topology without re-testing RM takeover or the three databases.
   export FIELD_NN_ONLY=yes
@@ -70,7 +75,7 @@ EOF
   accel=tcg
   if [[ -c /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; accel=kvm; fi
   mem=3900; [[ $i != 1 ]] || mem=5000
-  qemu-system-x86_64 -accel "$accel" -m "$mem" -smp 2 -display none -daemonize -serial "file:$s/serial$i" \
+  qemu-system-x86_64 -accel "$accel" -m "$mem" -smp 2 -display none -daemonize -pidfile "$s/vm$i.pid" -serial "file:$s/serial$i" \
     -object rng-random,id=rng0,filename=/dev/urandom -device virtio-rng-pci,rng=rng0 \
     -drive "file=disk$i,if=virtio,format=qcow2" -drive "file=swap$i,if=virtio,format=qcow2" \
     -drive "file=seed$i,media=cdrom,readonly=on,format=raw" \
@@ -174,6 +179,9 @@ FAILED
   wizard_status=1
 fi
 if [[ $scope == secure-ha ]]; then
+  if [[ ${FIELD_RESILIENCE:-} =~ ^(all|postgres)$ ]]; then
+    bash cluster/web-lab/site-loss.sh "$s" | tee web-evidence/site-loss.log
+  fi
   exit "$wizard_status"
 elif [[ ${FIELD_PROFILE:-} == extended ]]; then
   status=$wizard_status

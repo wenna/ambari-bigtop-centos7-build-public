@@ -97,7 +97,16 @@ sha256sum {folder}/backup | cut -d' ' -f1
         record("hdfs-restore", target=label, digest=digest)
 
     nn_only = os.getenv("FIELD_NN_ONLY") == "yes"
-    record("scope", name="secure-nn" if nn_only else "secure-ha")
+    drills = os.getenv("FIELD_RESILIENCE")
+    if drills:
+        import resilience
+        if not nn_only or drills not in ("all", "jobs", "spark", "tez", "partition", "postgres"):
+            raise RuntimeError("unexpected lab scope")
+        record("scope", name="secure-resilience", drills=drills)
+        if drills == "postgres":
+            return
+    else:
+        record("scope", name="secure-nn" if nn_only else "secure-ha")
     if not nn_only:
         backup = remote("bd001.field.test", Path(__file__).with_name("ha-restore.sh").read_text())
         if set(re.findall(r"^DB_RESTORE_OK (\w+) ", backup, re.M)) != {"ambari", "hive", "ranger"}:
@@ -190,6 +199,9 @@ cmp {folder}/source {folder}/backup
                     raise RuntimeError(prefix + " failed")
             footer.locator(".btn-success:visible:not(.disabled):not([disabled]), "
                            "[data-qa=wizard-next]:visible:not(.disabled):not([disabled])").last.wait_for(timeout=300000)
+            if hdfs and step == 3 and drills in ("all", "partition"):
+                resilience.setup(page, remote, masters)
+                record("field-fence-configured", hosts=masters)
             shot(prefix)
             button.click()
             if (hdfs and step in (4, 8)) or (not hdfs and step == 3):
@@ -243,7 +255,7 @@ cmp {folder}/source {folder}/backup
         failed_checks.append("YARN did not report all three running NodeManagers during takeover")
         record("yarn-registration-failed")
 
-    def switch(service):
+    def switch(service, job=None):
         hdfs = service == "HDFS"
         role = "NAMENODE" if hdfs else "RESOURCEMANAGER"
         pair = role_hosts(role)
@@ -304,18 +316,47 @@ cmp {folder}/source {folder}/backup
         peer, = [i for i in before if i != original]
         path = "/hosts/" + endpoints[original] + "/host_components/" + role
         record("before-stop", role=role, states=before)
+        if job:
+            try:
+                job.start()
+            except Exception as exc:
+                job.failure(exc)
+                failed_checks.append(job.mode + " submission failed")
+                if not (hdfs and drills == "all"):
+                    return
+                job = None
+            if before != {i: state(i) for i in endpoints}:
+                raise RuntimeError("pair changed during submission")
         clock = time.monotonic()
+        partition = hdfs and drills in ("all", "partition")
         try:
-            change(path, {"HostRoles": {"state": "INSTALLED"}})
-            wait(peer, "active")
-            if role_hosts(role) != [endpoints[peer]]:
-                raise RuntimeError("Unexpected running components while prior active is stopped")
-            record("takeover", role=role, active=peer, observed_seconds=round(time.monotonic()-clock, 2))
-            if hdfs:
-                restore("during")
+            if partition:
+                with resilience.isolate(remote, record, nodes, endpoints[original], endpoints[peer], conf) as clock:
+                    wait(peer, "active")
+                    record("partition-takeover", active=peer, observed_seconds=round(time.monotonic()-clock, 2))
+                    restore("partition")
             else:
+                change(path, {"HostRoles": {"state": "INSTALLED"}})
+                wait(peer, "active")
+                if role_hosts(role) != [endpoints[peer]]:
+                    raise RuntimeError("Unexpected running components while prior active is stopped")
+                record("takeover", role=role, active=peer, observed_seconds=round(time.monotonic()-clock, 2))
+            if hdfs and not drills:
+                restore("during")
+            if not hdfs:
                 yarn_clients(clock)
+            if job:
+                try:
+                    job.finish()
+                except Exception as exc:
+                    job.failure(exc)
+                    failed_checks.append(job.mode + " continuity failed")
         finally:
+            if partition:
+                for _ in range(24):
+                    if endpoints[original] not in role_hosts(role):
+                        break
+                    time.sleep(3)
             if endpoints[original] not in role_hosts(role):
                 change(path, {"HostRoles": {"state": "STARTED"}})
         wait(original, "standby")
@@ -327,12 +368,17 @@ cmp {folder}/source {folder}/backup
         record("pair-recovered", role=role, states=final)
 
     wizard("YARN")
+    if drills in ("all", "spark", "jobs"):
+        switch("YARN", resilience.Work(remote, record, role_hosts("HIVE_SERVER")[0], "spark"))
     if not nn_only:
         switch("YARN")
-    change("/services/HBASE", {"ServiceInfo": {"state": "INSTALLED"}})
-    wizard("HDFS")
-    switch("HDFS")
-    for service in ("HDFS", "YARN", "MAPREDUCE2", "HIVE", "SPARK", "HBASE"):
+    if drills != "spark":
+        change("/services/HBASE", {"ServiceInfo": {"state": "INSTALLED"}})
+        wizard("HDFS")
+        job = (resilience.Work(remote, record, role_hosts("HIVE_SERVER")[0], "tez")
+               if drills in ("all", "jobs", "tez") else None)
+        switch("HDFS", job)
+    for service in (() if drills else ("HDFS", "YARN", "MAPREDUCE2", "HIVE", "SPARK", "HBASE")):
         try:
             run_check(page, api, service, service + "_SERVICE_CHECK")
         except RuntimeError as err:

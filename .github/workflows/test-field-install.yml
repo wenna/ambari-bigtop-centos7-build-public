@@ -5,8 +5,13 @@ on:
       profile:
         description: Browser acceptance profile
         type: choice
-        options: [kerberos, extended, ranger-audit, joint-kerberos, joint-audit, secure-ha, secure-nn]
+        options: [kerberos, extended, ranger-audit, joint-kerberos, joint-audit, secure-ha, secure-nn, secure-resilience]
         default: kerberos
+      drills:
+        description: Only used by secure-resilience. Select unfinished checks when resuming.
+        type: choice
+        options: [all, jobs, spark, tez, partition, postgres]
+        default: all
       release:
         description: Native kit draft tag
         required: true
@@ -20,7 +25,7 @@ permissions:
 jobs:
   install:
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ startsWith(inputs.profile, 'secure-') && 180 || 95 }}
+    timeout-minutes: ${{ inputs.profile == 'secure-resilience' && 230 || startsWith(inputs.profile, 'secure-') && 180 || 95 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -55,6 +60,7 @@ jobs:
       - name: Install through the documented non-root entry points
         env:
           FIELD_PROFILE: ${{ inputs.profile }}
+          FIELD_DRILLS: ${{ inputs.drills }}
         run: |
           python3 -m venv /tmp/field-browser
           /tmp/field-browser/bin/pip install playwright==1.51.0
