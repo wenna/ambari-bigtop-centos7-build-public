@@ -1,0 +1,20 @@
+name: Isolated PostgreSQL 15 failover and recovery (synthetic data)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  rehearse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Load the same PostgreSQL image as the EL7 kit
+        env:
+          PG: postgres@sha256:e924003122c1459b25ebe2af0f5b8becc8b50ccee1354b304e5ba7ec1e0bb42c
+        run: |
+          docker pull "$PG"
+          docker tag "$PG" offline/postgres:15
+      - name: Replicate, promote and recover on a disconnected container
+        run: bash cluster/web-lab/pg-dr.sh sample
