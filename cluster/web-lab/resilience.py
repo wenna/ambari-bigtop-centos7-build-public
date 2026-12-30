@@ -62,13 +62,6 @@ def isolate(remote, record, nodes, old, peer, conf):
     epochs = {h: int(remote(h, EPOCH)) for h in nodes}
     nonce = uuid.uuid4().hex
     expected = f"{old} {nonce}"
-    remote(peer, f"""set -eu
-cd {LOCK}
-test ! -e ack
-test ! -e outgoing/request
-echo '{expected}' > armed
-chmod 644 armed
-""")
     identity = remote(old, NN + """
 pgrep -u hdfs -f '[.]DFSZKFailoverController' >/dev/null
 ss -lnt | grep -E ':8020[[:space:]]' >/dev/null
@@ -80,8 +73,15 @@ echo "$identity"
 rpc=(-s {nodes[peer]} -p tcp --dport 8020 -m comment --comment rpc_{nonce} -j REJECT --reject-with tcp-reset)
 zk=(-p tcp --dport 2181 -m owner --uid-owner hdfs -m comment --comment zk_{nonce} -j DROP)
 """
-    start = time.monotonic()
     try:
+        remote(peer, f"""set -eu
+cd {LOCK}
+test ! -e ack
+test ! -e outgoing/request
+echo '{expected}' > armed
+chmod 644 armed
+""")
+        start = time.monotonic()
         remote(old, rules + """
 iptables -w -I INPUT 1 "${rpc[@]}"
 iptables -w -I OUTPUT 1 "${zk[@]}"

@@ -2,7 +2,7 @@
 # End of the disposable lab. Never export database dumps or credentials as evidence.
 set -euo pipefail
 umask 077
-[[ ${GITHUB_ACTIONS:-} == true && ${FIELD_RESILIENCE:-} =~ ^(all|postgres)$ && $EUID -ne 0 ]]
+[[ ${GITHUB_ACTIONS:-} == true && ${FIELD_RESILIENCE:-} =~ ^(all|postgres|tez-recovery)$ && $EUID -ne 0 ]]
 site=$(realpath -e "$1")
 [[ $site == "$FIELD_SITE" && $site == /tmp/tmp.* && -e $site/admin ]]
 d=$(mktemp -d)

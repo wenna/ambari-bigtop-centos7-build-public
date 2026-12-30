@@ -100,7 +100,7 @@ sha256sum {folder}/backup | cut -d' ' -f1
     drills = os.getenv("FIELD_RESILIENCE")
     if drills:
         import resilience
-        if not nn_only or drills not in ("all", "jobs", "spark", "tez", "partition", "postgres"):
+        if not nn_only or drills not in ("all", "jobs", "spark", "tez", "partition", "postgres", "tez-recovery"):
             raise RuntimeError("unexpected lab scope")
         record("scope", name="secure-resilience", drills=drills)
         if drills == "postgres":
@@ -199,7 +199,7 @@ cmp {folder}/source {folder}/backup
                     raise RuntimeError(prefix + " failed")
             footer.locator(".btn-success:visible:not(.disabled):not([disabled]), "
                            "[data-qa=wizard-next]:visible:not(.disabled):not([disabled])").last.wait_for(timeout=300000)
-            if hdfs and step == 3 and drills in ("all", "partition"):
+            if hdfs and step == 3 and drills in ("all", "partition", "tez-recovery"):
                 resilience.setup(page, remote, masters)
                 record("field-fence-configured", hosts=masters)
             shot(prefix)
@@ -328,7 +328,7 @@ cmp {folder}/source {folder}/backup
             if before != {i: state(i) for i in endpoints}:
                 raise RuntimeError("pair changed during submission")
         clock = time.monotonic()
-        partition = hdfs and drills in ("all", "partition")
+        partition = hdfs and drills in ("all", "partition", "tez-recovery")
         try:
             if partition:
                 with resilience.isolate(remote, record, nodes, endpoints[original], endpoints[peer], conf) as clock:
@@ -376,7 +376,7 @@ cmp {folder}/source {folder}/backup
         change("/services/HBASE", {"ServiceInfo": {"state": "INSTALLED"}})
         wizard("HDFS")
         job = (resilience.Work(remote, record, role_hosts("HIVE_SERVER")[0], "tez")
-               if drills in ("all", "jobs", "tez") else None)
+               if drills in ("all", "jobs", "tez", "tez-recovery") else None)
         switch("HDFS", job)
     for service in (() if drills else ("HDFS", "YARN", "MAPREDUCE2", "HIVE", "SPARK", "HBASE")):
         try:

@@ -10,7 +10,7 @@ on:
       drills:
         description: Only used by secure-resilience. Select unfinished checks when resuming.
         type: choice
-        options: [all, jobs, spark, tez, partition, postgres]
+        options: [all, jobs, spark, tez, partition, postgres, tez-recovery]
         default: all
       release:
         description: Native kit draft tag

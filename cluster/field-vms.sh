@@ -5,7 +5,7 @@ umask 077
 profile=${FIELD_PROFILE:-}
 scope=$profile
 if [[ $scope == secure-resilience ]]; then
-  [[ ${GITHUB_ACTIONS:-} == true && ${FIELD_DRILLS:-} =~ ^(all|jobs|spark|tez|partition|postgres)$ ]]
+  [[ ${GITHUB_ACTIONS:-} == true && ${FIELD_DRILLS:-} =~ ^(all|jobs|spark|tez|partition|postgres|tez-recovery)$ ]]
   export FIELD_RESILIENCE=$FIELD_DRILLS
   scope=secure-nn
 fi
@@ -25,7 +25,7 @@ if [[ $profile == ranger-audit ]]; then
   # Same installed services, only the Ranger/Solr application check.
   export FIELD_PROFILE=extended
 fi
-s=$(mktemp -d)
+s=$(mktemp -d /tmp/tmp.XXXXXXXXXX)
 workspace=$PWD
 cd "$s"
 sudo apt-get -qq update
@@ -77,7 +77,7 @@ EOF
   mem=3900; [[ $i != 1 ]] || mem=5000
   qemu-system-x86_64 -accel "$accel" -m "$mem" -smp 2 -display none -daemonize -pidfile "$s/vm$i.pid" -serial "file:$s/serial$i" \
     -object rng-random,id=rng0,filename=/dev/urandom -device virtio-rng-pci,rng=rng0 \
-    -drive "file=disk$i,if=virtio,format=qcow2" -drive "file=swap$i,if=virtio,format=qcow2" \
+    -drive "file=$s/disk$i,if=virtio,format=qcow2" -drive "file=swap$i,if=virtio,format=qcow2" \
     -drive "file=seed$i,media=cdrom,readonly=on,format=raw" \
     -drive file=kit.iso,media=cdrom,readonly=on,format=raw -nic "tap,ifname=bttap$i,script=no,downscript=no,model=virtio-net-pci,mac=52:54:00:00:00:0$i"
 done
@@ -179,7 +179,7 @@ FAILED
   wizard_status=1
 fi
 if [[ $scope == secure-ha ]]; then
-  if [[ ${FIELD_RESILIENCE:-} =~ ^(all|postgres)$ ]]; then
+  if [[ ${FIELD_RESILIENCE:-} =~ ^(all|postgres|tez-recovery)$ ]]; then
     bash cluster/web-lab/site-loss.sh "$s" | tee web-evidence/site-loss.log
   fi
   exit "$wizard_status"

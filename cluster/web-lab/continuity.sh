@@ -101,6 +101,7 @@ JAVA
 ADD JAR $work/continuity.jar;
 CREATE TEMPORARY FUNCTION hold_$tag AS 'Hold';
 CREATE EXTERNAL TABLE continuity_$tag (label STRING, amount INT) ROW FORMAT DELIMITED FIELDS TERMINATED BY ',' STORED AS TEXTFILE LOCATION '$data/input';
+INSERT OVERWRITE DIRECTORY '$fs$data/output' ROW FORMAT DELIMITED FIELDS TERMINATED BY '\t' STORED AS TEXTFILE
 SELECT hold_$tag(label,'$fs$data'), label, sum(amount) FROM continuity_$tag GROUP BY hold_$tag(label,'$fs$data'), label;
 DROP TABLE continuity_$tag;
 SQL
@@ -111,7 +112,9 @@ SQL
     --hiveconf tez.am.resource.memory.mb=768 --hiveconf tez.am.launch.cmd-opts=-Xmx512m \
     --hiveconf tez.runtime.io.sort.mb=96 --hiveconf tez.local.mode=false \
     --hiveconf hive.vectorized.execution.enabled=false --hiveconf hive.query.name="continuity_$tag" \
-    -f check.sql >rows
+    --hiveconf hive.exec.compress.output=false -f check.sql
+  # Only compare the committed HDFS rows. The CLI can emit startup messages on stdout.
+  hdfs dfs -cat "$data/output/*" >rows
 }
 
 worker() {
@@ -155,7 +158,10 @@ JAVA
   [[ -s released ]]
   app=$(cat released)
   sort rows >sorted
-  diff -u <(printf '%s\talpha\t5\n%s\tbeta\t7\n' "$app" "$app") sorted
+  if ! diff -u <(printf '%s\talpha\t5\n%s\tbeta\t7\n' "$app" "$app") sorted; then
+    echo "ERROR result mismatch for $app, got $(wc -l <sorted) rows"
+    exit 1
+  fi
   for attempt in {1..20}; do
     if report "$app" FINISHED && grep -Eq '^[[:space:]]*Final-State[[:space:]]*:[[:space:]]*SUCCEEDED[[:space:]]*$' status.log; then
       echo "$app" >passed.tmp
