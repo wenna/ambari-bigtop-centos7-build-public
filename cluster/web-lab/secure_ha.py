@@ -100,9 +100,13 @@ sha256sum {folder}/backup | cut -d' ' -f1
     drills = os.getenv("FIELD_RESILIENCE")
     if drills:
         import resilience
-        if not nn_only or drills not in ("all", "jobs", "spark", "tez", "partition", "postgres", "tez-recovery"):
+        if not nn_only or drills not in ("all", "jobs", "spark", "tez", "partition", "postgres", "tez-recovery", "live-db"):
             raise RuntimeError("unexpected lab scope")
         record("scope", name="secure-resilience", drills=drills)
+        if drills == "live-db":
+            from live_db import test_switchover
+            test_switchover(page, api, site, nodes, role_hosts, remote, record)
+            return
         if drills == "postgres":
             return
     else:

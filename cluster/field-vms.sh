@@ -5,7 +5,7 @@ umask 077
 profile=${FIELD_PROFILE:-}
 scope=$profile
 if [[ $scope == secure-resilience ]]; then
-  [[ ${GITHUB_ACTIONS:-} == true && ${FIELD_DRILLS:-} =~ ^(all|jobs|spark|tez|partition|postgres|tez-recovery)$ ]]
+  [[ ${GITHUB_ACTIONS:-} == true && ${FIELD_DRILLS:-} =~ ^(all|jobs|spark|tez|partition|postgres|tez-recovery|live-db)$ ]]
   export FIELD_RESILIENCE=$FIELD_DRILLS
   scope=secure-nn
 fi
