@@ -86,7 +86,7 @@ bash "$guide/hdfs-ha-step.sh" "$s" 8a "$nn1" "$nn2" "$ns"
 bash "$guide/hdfs-ha-step.sh" "$s" 8b "$nn1" "$nn2" "$ns"
 ```
 
-6. 两条都成功后才点 Next，并在[弹窗](web-ha-hdfs-ha-8-confirm.png)确认手工步骤已完成。等[第 9 步](web-ha-hdfs-ha-9.png)完成，点 Complete。检查两台 ZKFC、三台 JournalNode 和 HBase 已启动。同步外部客户端配置，带票分别运行 `hdfs haadmin -getServiceState nn1`、`hdfs haadmin -getServiceState nn2`，应为一主一备。
+6. 两条都成功后才点 Next，并在[弹窗](web-ha-hdfs-ha-8-confirm.png)点 OK 确认。等[第 9 步](web-ha-hdfs-ha-9.png)八项全绿，点 DONE。刷新后核对 `hdfs dfsadmin -safemode get` 显示已退出安全模式。检查两台 ZKFC、三台 JournalNode 和 HBase 已启动。同步外部客户端配置，带票分别运行 `hdfs haadmin -getServiceState nn1`、`hdfs haadmin -getServiceState nn2`，应为一主一备。
 
 **出错时不要重跑已完成的初始化。** 第 4 步失败可能仍在安全模式，先检查 `hdfs dfsadmin -safemode get` 和日志。8a 已完成而 8b 失败时，保留 ZooKeeper 状态，核查备用节点目录和请求日志。辅助脚本不读取向导进度，已通过 18 项模拟检查。三机实测由验收程序按同一顺序直接执行相同的 HDFS 命令。
 
