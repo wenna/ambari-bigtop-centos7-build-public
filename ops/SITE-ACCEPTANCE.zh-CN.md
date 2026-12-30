@@ -23,7 +23,7 @@
 | 控制机 → 各节点，NN 之间 | SSH 22 或现场端口，HA 另核对 fencing |
 | 各节点 → 控制机 | yum 443、PostgreSQL 5432、NTP UDP 123、KDC TCP/UDP 88、Kadmin 749 |
 | 服务 → ZooKeeper，仲裁成员之间 | 2181，2888/3888 |
-| NameNode → JournalNode，客户端和节点 → HDFS | 8485，8020、9866/9867，WebHDFS 按 dfs.namenode.http-address 核对 |
+| NameNode → JournalNode，客户端和节点 → HDFS | JournalNode RPC 8485 和共享日志读取 8480（HTTP 实测，启用 TLS 后核对 HTTPS 端口）。NN RPC 8020，DataNode 按 dfs.datanode.address、dfs.datanode.http.address、dfs.datanode.ipc.address 核对，WebHDFS 按 dfs.namenode.http-address 核对。 |
 | 客户端及节点 → RM、NM、作业历史 | 8030–8033、8088/8090、8042、13562、10020/19888，另核对任务间通信 |
 | SQL 客户端 → HiveServer2 → Metastore，Spark History | 10000、9083、18080 |
 | 管理终端 → Ranger，审计客户端 → Infra Solr | 测试环境使用 6080、8886 |
@@ -39,18 +39,77 @@
 
 ## 安装结束后启用和验收 HA
 
-1. 浏览器向导完成后，先核对所有目标主机上的安装和服务检查。在维护窗口记录当前配置版本，备份 Ambari、Hive 数据库及 HDFS namespace 元数据。记录备份位置和恢复负责人。
-2. 在 HDFS 服务操作中进入 NameNode HA 向导。按现场规划准备 nameservice、第二台 NN、3 台 JournalNode、ZooKeeper quorum、两个 NN 本机的 ZKFC 和双向 fencing 身份。核对共享 edits 目录和各自本地存储。按该版本向导标出的主机、服务身份和顺序完成检查点、备用节点初始化及服务重启。已有数据的 NameNode 禁止重新格式化。若页面要求运行管理员命令，交由现场授权的维护脚本执行；部署账号的安装权限只覆盖已审阅的安装动作。
-3. 在 YARN 服务操作中进入 ResourceManager HA 向导，选择另一故障域的第二台 RM，审阅 RM ID、两端地址、ZooKeeper 连接和恢复配置，应用后重启页面标记的服务。同步客户端配置。核对 `hdfs haadmin -getAllServiceState` 和 `yarn rmadmin -getAllServiceState` 输出，各有一个 active 和一个 standby。留存实际 ID。
-4. 建专用验收目录，保存一份带校验值的 HDFS 文件，提交 YARN 作业、Hive on Tez 查询和 Spark on YARN 作业。维护窗口内通过 Ambari 每次只停一个活动 NN 或 RM。记录原状态、对端接管时间、客户端读写或新作业结果；启动原服务，验证它回到 standby 后再测下一项。遇到双 active、仲裁失联或文件校验不一致，停止演练并保留请求号。
-5. 现场另测整机故障、机架断联和管理数据库主备切换。先确认剩余多数派和磁盘副本、执行窗口及回退负责人。容器共享宿主机，单进程切换仅覆盖其中一部分。
+适用范围为本候选版新装集群，已执行[安装手册](QUICKSTART.zh-CN.md)第一部分第 5、6 步，完成 11 项服务的 Kerberos 联合检查。已有集群请勿补跑新装脚本。
+
+**维护窗口开始前**，排空作业和写入，备份配置、NameNode 元数据和三个库，记录回退负责人。确认 3 个 ZooKeeper 正常，NN、RM 各自跨故障域，3 个 JournalNode 分散部署。两次向导都会停服务。页面要求重新验证时使用 KDC 管理员，截图中的测试域名按现场替换。
+
+### 先启用 YARN HA
+
+1. 打开 [YARN → Summary → Actions](web-ha-yarn-actions.png)，选 **Enable ResourceManager HA**，在 [Get Started](web-ha-yarn-ha-1.png) 点 Next。
+2. 在 [Select Host](web-ha-yarn-ha-2.png) 选第二台 RM。[Review](web-ha-yarn-ha-3.png) 核对两个地址、ZooKeeper 和 ZKRMStateStore。实测 rm1 在 bd002，rm2 在 bd001，编号不代表当前主备。
+3. 等 [Configure Components](web-ha-yarn-ha-4.png) 五项完成，点 Complete。保存配置并更新外部客户端。带票执行 `yarn rmadmin -getServiceState rm1`、`yarn rmadmin -getServiceState rm2`，应为一主一备。
+
+### 再启用 HDFS HA
+
+先停止 HBase，确认已停止。以下截图只用于对照页面，忽略页面中的切换用户示例。普通管理员在控制机原终端运行脚本，由脚本提权后以 hdfs 身份获取临时票据。每次只执行当前步骤，出错立即停止，保留请求号和日志。禁止强制覆盖或格式化原 NameNode。
+
+1. 进入 [HDFS → Summary → Actions](web-ha-hdfs-actions.png)，选 **Enable NameNode HA**。[第 1 步](web-ha-hdfs-ha-1.png) 输入逻辑命名空间，示例为 `prodns`。[第 2 步](web-ha-hdfs-ha-2.png) 选备用 NN 和 3 个 JournalNode。[第 3 步](web-ha-hdfs-ha-3.png) 确认 nn1 为原 NN、nn2 为新增 NN，检查 `hdfs://prodns`、RPC 地址、共享日志目录和持久化挂载。
+2. 停在[第 4 步](web-ha-hdfs-ha-4.png)。下面示例中两台 NN 也承担 JournalNode。按页面替换主机和命名空间。若 JournalNode 单独部署，最后一行改传那三台的完整主机名。
+
+```bash
+guide="$HOME/ambari-guide/ops"
+nn1=bd001.prod.example.internal
+nn2=bd003.prod.example.internal
+jn3=bd002.prod.example.internal
+ns=prodns
+bash "$guide/prepare-journal-ha.sh" "$s" "$nn1" "$nn2" "$jn3"
+```
+
+该兼容脚本用于 Hadoop 3.3.6 的 [HDFS-17276](https://issues.apache.org/jira/browse/HDFS-17276)，参考[上游提案](https://github.com/apache/hadoop/pull/8763)。它在三个目标节点用已安装的 JDK 8 离线编译一个类，备份原 JAR 到 `/var/lib/bigtop-deploy/hdfs-17276/original.jar`，更新 HDFS JAR 的身份读取逻辑。RPM 文件未重建，节点的已安装文件会与 RPM 校验值不同。升级前需重新评估补丁。仅在首次部署 JournalNode 前使用，三台都显示 `HDFS-17276 ready` 才继续。
+
+3. 在第 4 步运行下方命令，输入提示中的原 NN 主机名。检查点完成后点 Next，等[第 5 步](web-ha-hdfs-ha-5.png)六项全绿。
+
+```bash
+bash "$guide/hdfs-ha-step.sh" "$s" 4 "$nn1" "$nn2" "$ns"
+```
+
+4. 在[第 6 步](web-ha-hdfs-ha-6.png)初始化共享日志，确认页面识别到初始化完成才点 Next。
+
+```bash
+bash "$guide/hdfs-ha-step.sh" "$s" 6 "$nn1" "$nn2" "$ns"
+```
+
+5. 等[第 7 步](web-ha-hdfs-ha-7.png)原 NameNode 启动成功。进入[第 8 步](web-ha-hdfs-ha-8.png)，先在原 NN 初始化 ZooKeeper 的 HA 信息，再在新增 NN 引导备用节点。以下命令逐行运行，每次核对目标主机和成功提示。
+
+```bash
+bash "$guide/hdfs-ha-step.sh" "$s" 8a "$nn1" "$nn2" "$ns"
+bash "$guide/hdfs-ha-step.sh" "$s" 8b "$nn1" "$nn2" "$ns"
+```
+
+6. 两条都成功后才点 Next，并在[弹窗](web-ha-hdfs-ha-8-confirm.png)确认手工步骤已完成。等[第 9 步](web-ha-hdfs-ha-9.png)完成，点 Complete。检查两台 ZKFC、三台 JournalNode 和 HBase 已启动。同步外部客户端配置，带票分别运行 `hdfs haadmin -getServiceState nn1`、`hdfs haadmin -getServiceState nn2`，应为一主一备。
+
+**出错时不要重跑已完成的初始化。** 第 4 步失败可能仍在安全模式，先检查 `hdfs dfsadmin -safemode get` 和日志。8a 已完成而 8b 失败时，保留 ZooKeeper 状态，核查备用节点目录和请求日志。辅助脚本不读取向导进度，已通过 18 项模拟检查。三机实测由验收程序按同一顺序直接执行相同的 HDFS 命令。
+
+### 切换记录
+
+[三机实测 51501038853](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/51501038853) 在启用 Kerberos 后通过 Ambari API 停止活动 rm2，8.18 秒时观察到 rm1 接管，79.8 秒时 `yarn node -list -all` 中 3 台 NodeManager 全部 RUNNING。重启后 rm2 回归 standby。计时从发出停止请求开始，包含轮询延迟。该轮随后在 HDFS 第 7 步读取共享日志收到 403。
+
+[HDFS 专项复验 52554920161](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52554920161) 使用同一候选包和上述兼容脚本。三台 JournalNode 均拒绝无票访问（401），带 NN 票据读取成功（200），内容与共享日志样本一致。通过 Ambari API 停止 bd001 上的 nn1，12.59 秒时观察到 bd003 的 nn2 接管。原 NN 停止期间从备份恢复 64 KiB 文件到另一条 HDFS 路径并逐字节比对，原 NN 重启为 standby，原文件校验仍一致。随后 HDFS、YARN、MapReduce2、Hive、Spark、HBase 的 Ambari 服务检查通过。
+
+**本轮只验证受控进程停止。** 页面生成的 `dfs.ha.fencing.methods=shell(/bin/true)` 不会隔离旧主。现场必须补齐有效的隔离机制并验证，不能直接据此签收网络分区或机房容灾。
 
 ## 容灾签收
 
-上线前逐台验证重启后的数据盘和交付目录挂载、主机名、时钟、Agent 心跳和服务状态；先做一台备用或 Worker，恢复正常后再继续下一台。记录 Ambari Server、Agent 的开机启动策略和实际重启结果。保留独立访问数据库和备份的管理入口。
+第 51501038853 轮还验证了切换前从本机备份恢复 64 KiB 随机文件到新 HDFS 路径，逐字节一致。PostgreSQL 15 在原实例以新库名分别恢复，核对业务表清单及指定记录。下表耗时包括建库、恢复和比对，不含备份时间。
 
-本次免费环境的浏览器复装在独立的 3 台和 4 台容器上分别核对了 44 和 54 个组件实例；两套环境都从 HDFS 文件副本和 Hive 库备份恢复到新目标。另一次三节点演练以 Ambari Blueprint 创建 HA 拓扑，分别验证 NameNode、ResourceManager 切换和业务作业。页面安装后在现场启用 HA、整机重启、异地恢复仍需按本表单独签收。[两种规模的页面复装与恢复](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/45108523093) · [HA 切换和作业](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/45108522442)
+| 库 | 表数 | 抽查内容 | 恢复核对 |
+|---|---:|---|---:|
+| Ambari | 113 | 集群 ID 和名称，1 行 | 4 秒 |
+| Hive | 74 | 版本与库名，4 行 | 3 秒 |
+| Ranger | 76 | 服务 ID 和名称，5 行 | 2 秒 |
 
-填写 **备份位置、保留期、最近恢复点、目标/实测 RPO 和 RTO、恢复负责人**。将 HDFS 数据及权限、NameNode 元数据、Hive 和 Ambari PostgreSQL、配置版本、证书和所需密钥分别备份到独立故障域。数据库与仓库数据需对应同一业务恢复点。
+**现场仍需签收**
 
-在隔离环境恢复两个数据库、配置和数据；按恢复点检查 HDFS 路径与权限、文件校验值、Hive 表和分区、真实查询及作业输出。记录丢失事务窗口和恢复耗时。文件回读和单库恢复可作为日常抽查；异地重建须使用场外副本，在原站点不可用的条件下完成业务验证。
+- 维护窗口每次只停一个活动进程。确认对端接管、客户端读写、在途和新提交的 YARN 作业、Hive on Tez 查询、Spark on YARN 输出。恢复原节点并确认回归 standby 再继续。双主、仲裁异常或数据不符立即停止。
+- 确认可实际隔离旧主的 fencing，`shell(/bin/true)` 无法隔离旧主。按故障域另测整机重启、机架或网络中断、数据库主备切换。核对数据盘挂载、时钟、Agent 心跳、自启动和服务状态。
+- 填写备份位置、保留期、恢复点、目标和实测 RPO/RTO、恢复负责人。独立保存 HDFS 数据与权限、NN 元数据、三个库、KDC 数据和主密钥、配置、证书与审计数据。在原站不可用的隔离环境按同一业务恢复点还原，核对校验值、权限、表分区、业务查询与作业结果。单机恢复用时不能作为异地恢复承诺。

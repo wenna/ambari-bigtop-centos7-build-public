@@ -34,10 +34,16 @@ bash ops/install-management.sh "$s" install
 
 使用新建 MIT KDC 时，在控制机当前的 kit 目录执行 `bash ops/install-management.sh "$s" kdc`。成功取得本域票据后继续。
 
-5. **同时使用 Ranger、Infra Solr 和 Kerberos 时，建集群前必须执行。** 在控制机原终端运行下面的脚本。它从手册目录读取，自动备份 Ambari Server 的 HDFS 身份配置，补齐 NameNode 向 Solr 写审计所需的身份映射，并重启 Ambari Server。已有集群会拒绝修改。看到 `HDFS Ranger Kerberos audit mapping ready` 后再进入向导。
+5. **同时使用 Ranger、Infra Solr 和 Kerberos 时，建集群前必须执行。** 在控制机原终端运行下面的脚本。它从手册目录读取，自动备份 Ambari Server 的 HDFS 身份配置，补齐 NameNode 向 Solr 写审计所需的身份映射，并重启 Ambari Server。已有集群会拒绝修改。看到 `HDFS Ranger Kerberos audit mapping ready` 后再检查第 6 步。
 
 ```bash
 bash "$HOME/ambari-guide/ops/prepare-kerberos-audit.sh" "$s"
+```
+
+6. **计划在启用 Kerberos 和内置 Ranger 后开启 HA 时执行。** 在控制机原终端运行下列脚本。它检查集群尚未创建，逐台备份并修正本版 Agent 的 Python 3 兼容问题。新增主节点会核实已有 Ranger 服务。每台节点都应显示 `HA agent ready`，出现错误立即停止。备份位于各节点 `/var/lib/bigtop-deploy/agent-ha/`。在隔离管理网内操作，现场保护 Ranger 管理接口的传输安全，实验室 HTTP 配置仅用于封闭测试网。
+
+```bash
+bash "$HOME/ambari-guide/ops/prepare-secure-ha.sh" "$s"
 ```
 
 ## 二、在浏览器安装 Hadoop 服务
@@ -47,7 +53,7 @@ bash "$HOME/ambari-guide/ops/prepare-kerberos-audit.sh" "$s"
 3. **Install Options** 每行一个 nodes.csv 中的完整主机名，选 **Perform manual registration**，私钥留空。**Confirm Hosts** 核对全部已注册。
 4. **Choose Services** 选择 HDFS、YARN + MapReduce2、ZooKeeper、Tez、Hive、Spark。需要扩展服务时在同一页勾选 **HBase、Phoenix、Ranger、Infra Solr**，按[扩展服务截图](WEB-INSTALL.zh-CN.md#同时安装-hbasephoenixranger-和-infra-solr)填写。**Assign Masters / Assign Slaves and Clients** 指定主组件、DataNode、NodeManager 和客户端。
 5. **Customize Services** 直接填数据目录和资源，例如 DataNode 的 `dfs.datanode.data.dir=/disk1/hdfs/data,/disk2/hdfs/data`，对应真实挂载盘。YARN 的本地目录、内存和 vCore 同样在这一页填写。Hive 选 **Existing PostgreSQL**，库名 hive、账号 hive_catalog、口令在控制机 `$s/private/hive.password`，粘贴脚本输出的 JDBC 地址，点击 **Test Connection**。
-6. **Review → Install, Start and Test → Summary**。检查服务状态及任务结果。安装了扩展服务时，先完成 [Phoenix 读写和 Ranger 审计检查](WEB-INSTALL.zh-CN.md#启用-kerberos-前验收扩展服务)。HA 在首次安装完成后通过 HDFS、YARN 的服务操作向导配置。详见[页面截图](WEB-INSTALL.zh-CN.md)和[上线验收](SITE-ACCEPTANCE.zh-CN.md)。
+6. **Review → Install, Start and Test → Summary**。检查服务状态及任务结果。安装了扩展服务时，先完成 [Phoenix 读写和 Ranger 审计检查](WEB-INSTALL.zh-CN.md#启用-kerberos-前验收扩展服务)，再执行第三部分。
 
 ## 三、启用 Kerberos
 
@@ -58,5 +64,9 @@ bash "$HOME/ambari-guide/ops/prepare-kerberos-audit.sh" "$s"
 KDC 验票成功后，再在 Ambari 启用集群 Kerberos。现场参数为 MIT KDC、management.env 的 KRB_REALM、KDC 和管理地址 REPO_HOST，以及管理员 `ambari/admin@实际REALM`。管理员口令在 `$s/private/kdc-admin.password`。在 Advanced kerberos-env 将 Kadmin Service Principal Name 填为 `kadmin/admin`。按[实测截图](WEB-INSTALL.zh-CN.md)完成第 8 步，并核实无票据拒绝、有票据可读。
 
 安装扩展服务后，按[联合验收步骤](WEB-INSTALL.zh-CN.md#启用-kerberos-后验收-11-项服务)检查 Phoenix 带票读写和 Ranger 审计。
+
+## 四、启用高可用与验收恢复
+
+按[高可用和恢复核对表](SITE-ACCEPTANCE.zh-CN.md#安装结束后启用和验收-ha)先配置 YARN，再配置 HDFS。使用最新手册 ZIP 内的脚本。先核对实测范围和现场待签收项，再安排停服窗口。
 
 解包后，Phoenix 客户端、Ranger 和 Infra Solr 的 RPM 在 `yum-staging/`，管理脚本将其发布为页面要填的内网应用源。依赖的 EL7 RPM 在 `runtime-repo/`。逐包依赖见 `manifests/application-rpm-requires.txt`，系统包版本见 `manifests/runtime-versions.tsv`。
