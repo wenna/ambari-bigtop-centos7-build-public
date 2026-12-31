@@ -96,7 +96,18 @@ bash "$guide/hdfs-ha-step.sh" "$s" 8b "$nn1" "$nn2" "$ns"
 
 [HDFS 专项复验 52554920161](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52554920161) 使用同一候选包和上述兼容脚本。三台 JournalNode 均拒绝无票访问（401），带 NN 票据读取成功（200），内容与共享日志样本一致。通过 Ambari API 停止 bd001 上的 nn1，12.59 秒时观察到 bd003 的 nn2 接管。原 NN 停止期间从备份恢复 64 KiB 文件到另一条 HDFS 路径并逐字节比对，原 NN 重启为 standby，原文件校验仍一致。随后 HDFS、YARN、MapReduce2、Hive、Spark、HBase 的 Ambari 服务检查通过。
 
-**本轮只验证受控进程停止。** 页面生成的 `dfs.ha.fencing.methods=shell(/bin/true)` 不会隔离旧主。现场必须补齐有效的隔离机制并验证，不能直接据此签收网络分区或机房容灾。
+**生产注意**　以上两轮只验证受控进程停止。页面生成的 `dfs.ha.fencing.methods=shell(/bin/true)` 不会隔离旧主。现场必须补齐有效的隔离机制并验证。下方分区试验依赖独立测试控制程序，安装脚本不会将该程序部署到生产。
+
+### 网络分区和在途作业实测
+
+[首轮联合演练 52744556217](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52744556217)使用同一候选包、3 台 CentOS 7.9 虚拟机和 Kerberos。整轮因 Tez 结果核对和关机前身份检查失败，仅签收以下两项。
+
+- **Spark on YARN**　先等执行器启动，再停止活动 rm1。8.03 秒观察到 rm2 接管，77.73 秒时 3 台 NodeManager 全部运行。切换前后 `application_1798635858985_0003` 均在运行，放行后 YARN 报 SUCCEEDED，聚合结果为 alpha=5、beta=7。原 rm1 回到备用。
+- **HDFS 部分网络分区**　测试程序单独设置隔离方法，阻断 bd002 的 hdfs 用户访问 ZooKeeper，并阻断对端向原 NN 的 8020 端口发起降级请求。分别拦截 29、28 个包。ZKFC 请求隔离后，测试控制程序经独立可达的管理通道确认旧 NN 进程退出、端口关闭才应答。32.22 秒观察到 bd001 接管。隔离期间文件恢复比对一致，3 台 JournalNode 的写入代次都由 3 变为 4。恢复网络后旧主回归备用。
+
+**Hive on Tez**　[复验 52769262980](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52769262980)使用带票的 Hive CLI 提交查询。执行期间对 bd001 制造上述分区，确认旧 NN 已隔离，32.47 秒观察到 bd002 接管。恢复网络后，切换前的 `application_1798645027399_0002` 仍在运行。放行后 YARN 终态为 FINISHED / SUCCEEDED，直接读取 HDFS 上提交的结果，核对应用 ID 和两行聚合值 alpha=5、beta=7。原 NN 回归备用。
+
+两个在途试验都让执行中的任务等待切换完成，再允许其继续计算。结果不能证明业务无停顿、容器从未重试或 HiveServer2 客户端会话不中断。
 
 ## 容灾签收
 
@@ -108,7 +119,21 @@ bash "$guide/hdfs-ha-step.sh" "$s" 8b "$nn1" "$nn2" "$ns"
 | Hive | 74 | 版本与库名，4 行 | 3 秒 |
 | Ranger | 76 | 服务 ID 和名称，5 行 | 2 秒 |
 
-**现场仍需签收**
+### 实际应用数据库切换
+
+[实测 52771673067](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52771673067)在三机集群启用 Kerberos 后，为正在使用的 PostgreSQL 15 主库建立同步流复制。确认 1,000 行标记和日志进度已追平，禁用旧主自动重启并停库，再提升备用库。三台机器通过修改本地解析，将同一数据库域名指向新主。
+
+从开始停主计时，1 秒完成提升和写入检查，3 秒完成三台机器的解析更新。Ambari API 第 3 次探测恢复，Ranger 查询 HDFS 服务成功。Hive 创建和删除临时数据库后均直接核对新主的元数据。两项服务检查通过，新主确认 Ambari、Hive、Ranger 三个账号的 TLS 连接，旧主仍停止。该操作由脚本按顺序触发，现场须验证自己的故障检测、切换入口和连接池重试策略。
+
+### 三台虚机全部停止后恢复三库
+
+[实测 52769262980](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52769262980)将三个应用库的副本导入临时主备环境。每库增加一张测试表，复制 1,000 行，停主提升后再写 100 行。将备份转出虚机并校验，确认 3 台虚机全部停止后，在同一 GitHub 执行机上新建禁用外部网络的 PostgreSQL 15 实例。
+
+新建实例、恢复和校验共 4 秒。Ambari、Hive、Ranger 分别恢复 114、75、77 张表（各含一张测试表），表清单、上表所列抽样和每库 1,100 条标记的分组计数与序号总和均一致，各库追加写入成功。计时不含备份和传输。这里只恢复数据库，未在异地重建整个集群。
+
+草稿附件 `cluster-resilience-evidence.zip` 按运行编号收录三轮切换记录和最后一轮恢复日志。首轮的 Tez 失败记录保留，最终结果以复验为准。
+
+### 现场仍需签收
 
 - 维护窗口每次只停一个活动进程。确认对端接管、客户端读写、在途和新提交的 YARN 作业、Hive on Tez 查询、Spark on YARN 输出。恢复原节点并确认回归 standby 再继续。双主、仲裁异常或数据不符立即停止。
 - 确认可实际隔离旧主的 fencing，`shell(/bin/true)` 无法隔离旧主。按故障域另测整机重启、机架或网络中断、数据库主备切换。核对数据盘挂载、时钟、Agent 心跳、自启动和服务状态。
