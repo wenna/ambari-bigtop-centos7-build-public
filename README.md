@@ -2,9 +2,9 @@
 
 ## 通过 Ambari 安装 BIGTOP
 
-页面安装请从[控制机准备和 Ambari 安装](ops/QUICKSTART.zh-CN.md)开始，再按[向导实测步骤](ops/WEB-INSTALL.zh-CN.md)操作。当前候选标签为 `el7-ambari-native-rc-49321196366`。下载同一发布中的五个分卷、`SHA256SUMS`、`kit-manifest.sha256` 和 `ambari-web-guide.zip`。控制机可与 CentOS 7.9 集群节点共用；现场填写 `management.env`、`nodes.csv`，主从角色和数据目录在向导中选择。本版含 74 个应用 RPM 和 287 个运行时 RPM。三台 CentOS 7.9 虚机完成 [11 项服务的 Kerberos 向导和 Ranger 带票读审计](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/50761558894)。使用最新手册 ZIP，按新装流程在建集群前完成第 5、6 步。[下载候选包和离线手册](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-7bac0fe9942bed5ac305)
+页面安装请从[控制机准备和 Ambari 安装](ops/QUICKSTART.zh-CN.md)开始，再按[向导实测步骤](ops/WEB-INSTALL.zh-CN.md)操作。当前候选标签为 `el7-ambari-native-rc-49321196366`。下载同一发布中的五个分卷、`SHA256SUMS`、`kit-manifest.sha256` 和 `ambari-web-guide.zip`。控制机可与 CentOS 7.9 集群节点共用；现场填写 `management.env`、`nodes.csv`，主从角色和数据目录在向导中选择。本版含 74 个应用 RPM 和 287 个运行时 RPM。三台 CentOS 7.9 虚机完成 [11 项服务的 Kerberos 向导和 Ranger 带票读审计](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/50761558894)。使用最新手册 ZIP，按新装流程在建集群前完成第 5、6 步。[下载候选包和离线手册](https://github.com/wenna/ambari-bigtop-centos7-build-public/releases/tag/untagged-57079b0ecaf4ec4b4713)
 
-在同一候选版本的两轮三机试验中，[YARN 切换和三库恢复](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/51501038853)通过，随后遇到 HDFS 共享日志读取 403。按[HA 向导手册](ops/SITE-ACCEPTANCE.zh-CN.md#安装结束后启用和验收-ha)在第 4 步运行 JournalNode 兼容脚本后，[HDFS 接管、文件恢复和六项服务检查](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52554920161)通过。脚本会修改节点上的 Hadoop JAR，原 RPM 分卷未变。实测仅覆盖受控停进程和本地恢复，生产仍需验证旧主隔离、真实负载、整机故障和异地恢复。
+在同一候选版本的两轮三机试验中，[YARN 切换和三库恢复](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/51501038853)通过，随后遇到 HDFS 共享日志读取 403。按[HA 向导手册](ops/SITE-ACCEPTANCE.zh-CN.md#安装结束后启用和验收-ha)在第 4 步运行 JournalNode 兼容脚本后，[HDFS 接管、文件恢复和六项服务检查](https://github.com/wenna/ambari-bigtop-centos7-build-public/actions/runs/52554920161)通过。脚本会修改节点上的 Hadoop JAR，原 RPM 分卷未变。后续三机试验验证了[部分网络分区、旧主隔离和在途作业](ops/SITE-ACCEPTANCE.zh-CN.md#网络分区和在途作业实测)，以及[应用数据库切换和原虚机全停后的三库恢复](ops/SITE-ACCEPTANCE.zh-CN.md#实际应用数据库切换)。原始记录见草稿附件 `cluster-resilience-evidence.zip`。隔离程序仅用于演练，向导默认的 `shell(/bin/true)` 无法隔离旧主。上线前须在现场验证有效隔离、真实负载、整机断电、机架故障与全平台异地恢复。
 
 ### 早期七服务版本
 
